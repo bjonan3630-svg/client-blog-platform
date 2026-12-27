@@ -30,7 +30,6 @@ export default async function HomePage() {
 
   return (
     <main className="min-h-screen bg-[#faf8f5] text-slate-900">
-      {/* Editorial Food Hub Header */}
       <header className="bg-slate-950 text-white border-b-4 border-amber-500">
         <div className="max-w-5xl mx-auto px-4 py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
@@ -69,7 +68,6 @@ export default async function HomePage() {
           </div>
         )}
 
-        {/* Bon Appetit Style "What to Watch" Kitchen Reels Strip */}
         {videoDishes.length > 0 && (
           <section id="kitchen-videos" className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -113,20 +111,7 @@ export default async function HomePage() {
           </section>
         )}
 
-        {!dbError && dishes.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
-            <h2 className="text-lg font-bold text-slate-900">Today&apos;s Menu is Being Updated</h2>
-            <p className="text-sm text-slate-600">
-              Log into the Chef Kitchen Dashboard to upload dish photos, cooking reels, and prices.
-            </p>
-            <Link
-              href="/admin"
-              className="inline-block mt-2 bg-amber-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl"
-            >
-              Open Chef Dashboard &rarr;
-            </Link>
-          </div>
-        ) : (
+        {!dbError && (
           <MenuOrderHub
             dishes={dishes}
             paypalHandle={paypalHandle}
