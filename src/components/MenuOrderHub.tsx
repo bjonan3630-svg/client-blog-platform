@@ -24,6 +24,8 @@ type OrderTrayType = 'MENU' | 'CUSTOM_MEAL' | 'CATERING';
 
 interface TrackedOrder {
   order_ref: string;
+  invoice_no?: string | null;
+  receipt_no?: string | null;
   customer_name: string;
   customer_phone: string;
   delivery_location: string;
@@ -61,6 +63,7 @@ export default function MenuOrderHub({
   const [submitting, setSubmitting] = useState(false);
   const [orderResult, setOrderResult] = useState<{
     orderRef: string;
+    invoiceNo?: string | null;
     trayLabel: string;
     summary: string;
     totalUgx: number;
@@ -111,7 +114,7 @@ export default function MenuOrderHub({
     const res = await fetch('/api/orders', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order_ref: trackedOrder.order_ref }),
+      body: JSON.stringify({ order_ref: trackedOrder.invoice_no || trackedOrder.order_ref }),
     });
     const data = await res.json();
     setPayingQuote(false);
@@ -133,13 +136,13 @@ export default function MenuOrderHub({
     const res = await fetch('/api/orders', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order_ref: trackedOrder.order_ref }),
+      body: JSON.stringify({ order_ref: trackedOrder.invoice_no || trackedOrder.order_ref }),
     });
     const data = await res.json();
     setCancellingQuote(false);
 
     if (res.ok) {
-      await fetchOrderStatus(trackedOrder.order_ref);
+      await fetchOrderStatus(trackedOrder.invoice_no || trackedOrder.order_ref);
       setTrackerMsg('Your order has been cancelled. You can also notify the chef on WhatsApp below.');
     } else {
       setTrackerMsg(data.error || 'Could not cancel order.');
@@ -252,23 +255,26 @@ export default function MenuOrderHub({
       return;
     }
 
+    const displayRef = data.invoiceNo || data.orderRef;
+
     setOrderResult({
       orderRef: data.orderRef,
+      invoiceNo: data.invoiceNo,
       trayLabel,
       summary: itemsSummary,
       totalUgx,
       method: paymentMethod,
       isQuote: totalUgx === 0,
     });
-    setLookupRef(data.orderRef);
-    fetchOrderStatus(data.orderRef);
+    setLookupRef(displayRef);
+    fetchOrderStatus(displayRef);
 
     if (activeTray === 'MENU') setCart({});
   }
 
   const whatsappText = orderResult
     ? encodeURIComponent(
-        `Hello Chef! New *${orderResult.trayLabel}* (#${orderResult.orderRef}):\n• Details: ${orderResult.summary}\n• Total: ${
+        `Hello Chef! New *${orderResult.trayLabel}* (${orderResult.invoiceNo || `#${orderResult.orderRef}`}):\n• Details: ${orderResult.summary}\n• Total: ${
           orderResult.totalUgx > 0 ? `${orderResult.totalUgx.toLocaleString()} UGX` : 'Awaiting Chef Quotation'
         }\n• Preferred Payment: ${orderResult.method}\n• Name: ${customerName} (${customerPhone})\n• Location: ${deliveryLocation}`
       )
@@ -276,7 +282,7 @@ export default function MenuOrderHub({
 
   const cancelWhatsappText = trackedOrder
     ? encodeURIComponent(
-        `Hello Chef, I would like to decline the quotation and cancel order *#${trackedOrder.order_ref}* (${trackedOrder.items_summary}) as it is outside my current budget. Thank you!`
+        `Hello Chef, I would like to decline the quotation and cancel ${trackedOrder.invoice_no || `#${trackedOrder.order_ref}`} (${trackedOrder.items_summary}) as it is outside my current budget. Thank you!`
       )
     : '';
 
@@ -330,17 +336,14 @@ export default function MenuOrderHub({
                 <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
                   Order &amp; Quotation Tracker
                 </p>
-                <p className="text-xs text-slate-300">
-                  Check your custom meal or catering quotation status, pay online, or decline a quote using your Order Ref.
-                </p>
               </div>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
-                  placeholder="ORD-XXXXXX"
+                  placeholder="CHF-INV-2027-001"
                   value={lookupRef}
                   onChange={(e) => setLookupRef(e.target.value)}
-                  className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white uppercase w-36"
+                  className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white uppercase w-44"
                 />
                 <button
                   type="button"
@@ -355,8 +358,15 @@ export default function MenuOrderHub({
             {trackedOrder && (
               <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-sm text-white">#{trackedOrder.order_ref}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-extrabold text-sm text-white">
+                      {trackedOrder.invoice_no || `#${trackedOrder.order_ref}`}
+                    </span>
+                    {trackedOrder.receipt_no && (
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                        Receipt: {trackedOrder.receipt_no}
+                      </span>
+                    )}
                     <span
                       className={`text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${
                         trackedOrder.status === 'cancelled_by_client'
@@ -386,7 +396,7 @@ export default function MenuOrderHub({
 
                 {trackedOrder.status === 'awaiting_quote' && (
                   <p className="text-xs text-amber-200 bg-amber-950/60 border border-amber-700/50 rounded-lg p-3">
-                    <strong>Wait for Quotation:</strong> The chef is reviewing your request and will send your price quotation shortly. Payment options will unlock here as soon as the quote is entered.
+                    <strong>Wait for Quotation:</strong> The chef is reviewing your request and will issue your official quotation shortly. Payment options will unlock here as soon as the quote is entered.
                   </p>
                 )}
 
@@ -450,7 +460,7 @@ export default function MenuOrderHub({
                   trackedOrder.status === 'preparing' ||
                   trackedOrder.status === 'delivered') && (
                   <p className="text-xs font-bold text-emerald-400">
-                    &#10003; Payment Confirmed! Your official receipt has been issued by the kitchen.
+                    &#10003; Payment Confirmed! Official Receipt: {trackedOrder.receipt_no || 'Issued'}.
                   </p>
                 )}
               </div>
@@ -815,7 +825,8 @@ export default function MenuOrderHub({
             {orderResult && (
               <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-3">
                 <p className="text-sm font-bold text-emerald-900">
-                  {orderResult.trayLabel} #{orderResult.orderRef} — {orderResult.isQuote ? 'Wait for Quotation' : 'Order Received!'}
+                  {orderResult.trayLabel} ({orderResult.invoiceNo || `#${orderResult.orderRef}`}) —{' '}
+                  {orderResult.isQuote ? 'Wait for Quotation' : 'Order Received!'}
                 </p>
                 <p className="text-xs text-emerald-800">
                   {orderResult.summary}

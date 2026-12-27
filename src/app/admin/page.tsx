@@ -14,6 +14,8 @@ interface DishItem {
 interface OrderItem {
   id: number;
   order_ref: string;
+  invoice_no?: string | null;
+  receipt_no?: string | null;
   customer_name: string;
   customer_phone: string;
   delivery_location: string;
@@ -176,12 +178,15 @@ export default function ChefAdminPage() {
     });
 
     if (res.ok) {
+      const data = await res.json();
+      const generatedInv = data.invoice_no || order.invoice_no || order.order_ref;
       await loadDashboardData();
+
       const siteOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://workers.dev';
-      const payLink = `${siteOrigin}/?order=${order.order_ref}`;
+      const payLink = `${siteOrigin}/?order=${generatedInv}`;
       const customerWa = formatUgPhone(order.customer_phone);
       const quoteMsg = encodeURIComponent(
-        `Hello ${order.customer_name}! Your quotation from *Chef's Table & Food Hub* is ready:\n\n• Order Ref: *#${order.order_ref}*\n• Details: ${order.items_summary}\n• Quoted Total: *${amount.toLocaleString()} UGX*\n\nTap here to review & pay online (or decline if outside your budget):\n${payLink}`
+        `Hello ${order.customer_name}! Your quotation / invoice from *Chef's Table & Food Hub* is ready:\n\n• Invoice / Quote No: *${generatedInv}*\n• Details: ${order.items_summary}\n• Quoted Total: *${amount.toLocaleString()} UGX*\n\nTap here to review & pay online (or decline if outside your budget):\n${payLink}`
       );
       const waUrl = 'https://wa.' + `me/${customerWa}?text=${quoteMsg}`;
       window.open(waUrl, '_blank', 'noopener,noreferrer');
@@ -202,22 +207,24 @@ export default function ChefAdminPage() {
   function getReceiptWhatsappUrl(order: OrderItem) {
     const customerWa = formatUgPhone(order.customer_phone);
     const dateStr = new Date().toLocaleDateString('en-UG', { dateStyle: 'medium' });
+    const receiptNo = order.receipt_no || 'CHF-RCPT-2027-001';
+    const invoiceNo = order.invoice_no || order.order_ref;
     const receiptMsg = encodeURIComponent(
-      `*OFFICIAL PAYMENT RECEIPT*\n*Chef's Table & Food Hub*\n------------------------\n• Receipt / Order No: *#${order.order_ref}*\n• Date: ${dateStr}\n• Customer: ${order.customer_name}\n• Delivery / Venue: ${order.delivery_location}\n• Order Details: ${order.items_summary}\n• Amount Paid: *${Number(order.total_ugx).toLocaleString()} UGX*\n• Payment Method: ${order.payment_method}\n• Status: *PAID & CONFIRMED*\n------------------------\nThank you for ordering with us! Your meal preparation is underway.`
+      `*OFFICIAL PAYMENT RECEIPT*\n*Chef's Table & Food Hub*\n------------------------\n• Receipt No: *${receiptNo}*\n• Invoice Ref: *${invoiceNo}*\n• Date: ${dateStr}\n• Customer: ${order.customer_name}\n• Delivery / Venue: ${order.delivery_location}\n• Order Details: ${order.items_summary}\n• Amount Paid: *${Number(order.total_ugx).toLocaleString()} UGX*\n• Payment Method: ${order.payment_method}\n• Status: *PAID & CONFIRMED*\n------------------------\nThank you for ordering with us! Your meal preparation is underway.`
     );
     return 'https://wa.' + `me/${customerWa}?text=${receiptMsg}`;
   }
 
   function getQuoteWhatsappUrl(order: OrderItem) {
     const siteOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://workers.dev';
-    const payLink = `${siteOrigin}/?order=${order.order_ref}`;
+    const docRef = order.invoice_no || order.order_ref;
+    const payLink = `${siteOrigin}/?order=${docRef}`;
     const customerWa = formatUgPhone(order.customer_phone);
     const quoteMsg = encodeURIComponent(
-      `Hello ${order.customer_name}! Your quotation from *Chef's Table & Food Hub* is ready:\n\n• Order Ref: *#${order.order_ref}*\n• Details: ${order.items_summary}\n• Quoted Total: *${Number(order.total_ugx).toLocaleString()} UGX*\n\nTap here to review & pay online (or decline if outside your budget):\n${payLink}`
+      `Hello ${order.customer_name}! Your quotation / invoice from *Chef's Table & Food Hub* is ready:\n\n• Invoice / Quote No: *${docRef}*\n• Details: ${order.items_summary}\n• Quoted Total: *${Number(order.total_ugx).toLocaleString()} UGX*\n\nTap here to review & pay online (or decline if outside your budget):\n${payLink}`
     );
     return 'https://wa.' + `me/${customerWa}?text=${quoteMsg}`;
   }
-
   if (!authenticated) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -246,7 +253,7 @@ export default function ChefAdminPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-extrabold">Chef Kitchen &amp; Orders Dashboard</h1>
-            <p className="text-xs text-slate-500">Send customer quotations, confirm payments, and send WhatsApp receipts</p>
+            <p className="text-xs text-slate-500">Issue CHF-INV-2027 quotations, confirm payments, and send CHF-RCPT-2027 receipts</p>
           </div>
           <a href="/" className="text-sm font-bold text-amber-700 hover:underline">
             View Live Food Hub &rarr;
@@ -275,7 +282,14 @@ export default function ChefAdminPage() {
                   <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-extrabold text-sm">#{order.order_ref}</span>
+                        <span className="font-extrabold text-sm">
+                          {order.invoice_no || `#${order.order_ref}`}
+                        </span>
+                        {order.receipt_no && (
+                          <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900">
+                            {order.receipt_no}
+                          </span>
+                        )}
                         <span
                           className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                             order.status === 'awaiting_quote'
@@ -304,7 +318,6 @@ export default function ChefAdminPage() {
                       </p>
                     </div>
 
-                    {/* Status Selector */}
                     <div className="flex items-center gap-2 shrink-0">
                       <label className="text-xs font-semibold text-slate-500">Status:</label>
                       <select
@@ -323,7 +336,6 @@ export default function ChefAdminPage() {
                     </div>
                   </div>
 
-                  {/* Editable Quote Box + WhatsApp Quote & Receipt Actions */}
                   {order.status !== 'cancelled_by_client' && (
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-2">

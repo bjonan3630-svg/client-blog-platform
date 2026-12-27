@@ -2,22 +2,53 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { sql } from '@/lib/db';
 
+async function generateNextInvoiceNo(): Promise<string> {
+  const rows = await sql`
+    SELECT invoice_no FROM orders
+    WHERE invoice_no LIKE 'CHF-INV-2027-%'
+    ORDER BY id DESC
+  `;
+  let maxSeq = 0;
+  for (const r of rows) {
+    const num = parseInt(String(r.invoice_no).replace('CHF-INV-2027-', ''), 10);
+    if (!isNaN(num) && num > maxSeq) maxSeq = num;
+  }
+  return `CHF-INV-2027-${String(maxSeq + 1).padStart(3, '0')}`;
+}
+
+async function generateNextReceiptNo(): Promise<string> {
+  const rows = await sql`
+    SELECT receipt_no FROM orders
+    WHERE receipt_no LIKE 'CHF-RCPT-2027-%'
+    ORDER BY id DESC
+  `;
+  let maxSeq = 0;
+  for (const r of rows) {
+    const num = parseInt(String(r.receipt_no).replace('CHF-RCPT-2027-', ''), 10);
+    if (!isNaN(num) && num > maxSeq) maxSeq = num;
+  }
+  return `CHF-RCPT-2027-${String(maxSeq + 1).padStart(3, '0')}`;
+}
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const orderRef = searchParams.get('order_ref');
 
-  // Public lookup for a single customer order/quote by reference code
+  // Public lookup by Order Ref, Invoice No, or Receipt No
   if (orderRef) {
+    const cleanRef = orderRef.trim();
     try {
       const rows = await sql`
-        SELECT order_ref, customer_name, customer_phone, delivery_location,
-               items_summary, total_ugx, payment_method, status, notes, created_at
+        SELECT order_ref, invoice_no, receipt_no, customer_name, customer_phone,
+               delivery_location, items_summary, total_ugx, payment_method, status, notes, created_at
         FROM orders
-        WHERE UPPER(order_ref) = UPPER(${orderRef.trim()})
+        WHERE UPPER(order_ref) = UPPER(${cleanRef})
+           OR UPPER(invoice_no) = UPPER(${cleanRef})
+           OR UPPER(receipt_no) = UPPER(${cleanRef})
         LIMIT 1
       `;
       if (rows.length === 0) {
-        return NextResponse.json({ error: 'Order reference not found.' }, { status: 404 });
+        return NextResponse.json({ error: 'Order or Invoice reference not found.' }, { status: 404 });
       }
       return NextResponse.json({ order: rows[0] });
     } catch {
@@ -65,14 +96,17 @@ export async function POST(req: Request) {
     const orderRef = `ORD-${Date.now().toString().slice(-6)}`;
     const isQuoteRequest = Number(total_ugx) === 0;
     const initialStatus = isQuoteRequest ? 'awaiting_quote' : 'pending';
+    // Ready menu orders get an immediate sequential invoice number; custom quotes get theirs when chef quotes
+    const invoiceNo = isQuoteRequest ? null : await generateNextInvoiceNo();
 
     await sql`
       INSERT INTO orders (
-        order_ref, customer_name, customer_phone, customer_email,
+        order_ref, invoice_no, customer_name, customer_phone, customer_email,
         delivery_location, items_summary, total_ugx, payment_method, notes, status
       )
       VALUES (
         ${orderRef},
+        ${invoiceNo},
         ${customer_name},
         ${customer_phone},
         ${customer_email || ''},
@@ -96,10 +130,10 @@ export async function POST(req: Request) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          tx_ref: orderRef,
+          tx_ref: invoiceNo || orderRef,
           amount: Number(total_ugx),
           currency: 'UGX',
-          redirect_url: `${origin}/?order=${orderRef}`,
+          redirect_url: `${origin}/?order=${invoiceNo || orderRef}`,
           payment_options: 'mobilemoneyuganda, card',
           customer: {
             email: customer_email || 'orders@chefhub.ug',
@@ -107,7 +141,7 @@ export async function POST(req: Request) {
             name: customer_name,
           },
           customizations: {
-            title: `Meal Order ${orderRef}`,
+            title: `Invoice ${invoiceNo || orderRef}`,
             description: items_summary.slice(0, 120),
           },
         }),
@@ -115,11 +149,17 @@ export async function POST(req: Request) {
 
       const flwData = await flwRes.json();
       if (flwData.status === 'success' && flwData.data?.link) {
-        return NextResponse.json({ success: true, orderRef, status: initialStatus, checkoutUrl: flwData.data.link });
+        return NextResponse.json({
+          success: true,
+          orderRef,
+          invoiceNo,
+          status: initialStatus,
+          checkoutUrl: flwData.data.link,
+        });
       }
     }
 
-    return NextResponse.json({ success: true, orderRef, status: initialStatus });
+    return NextResponse.json({ success: true, orderRef, invoiceNo, status: initialStatus });
   } catch {
     return NextResponse.json({ error: 'Could not place order. Please try again.' }, { status: 500 });
   }
@@ -130,15 +170,19 @@ export async function PUT(req: Request) {
   try {
     const { order_ref } = await req.json();
     if (!order_ref) {
-      return NextResponse.json({ error: 'Order reference is required.' }, { status: 400 });
+      return NextResponse.json({ error: 'Order or Invoice reference is required.' }, { status: 400 });
     }
 
+    const cleanRef = order_ref.trim();
     const rows = await sql`
-      SELECT * FROM orders WHERE UPPER(order_ref) = UPPER(${order_ref.trim()}) LIMIT 1
+      SELECT * FROM orders
+      WHERE UPPER(order_ref) = UPPER(${cleanRef})
+         OR UPPER(invoice_no) = UPPER(${cleanRef})
+      LIMIT 1
     `;
     const order = rows[0];
     if (!order || Number(order.total_ugx) <= 0) {
-      return NextResponse.json({ error: 'This order does not have a payable quote yet.' }, { status: 400 });
+      return NextResponse.json({ error: 'This order does not have a payable quotation yet.' }, { status: 400 });
     }
 
     const flwSecret = process.env.FLW_SECRET_KEY || '';
@@ -151,6 +195,7 @@ export async function PUT(req: Request) {
 
     const origin = req.headers.get('origin') || 'https://workers.dev';
     const flwEndpoint = 'https://api.flutterwave.' + 'com/v3/payments';
+    const docRef = order.invoice_no || order.order_ref;
     const flwRes = await fetch(flwEndpoint, {
       method: 'POST',
       headers: {
@@ -158,10 +203,10 @@ export async function PUT(req: Request) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        tx_ref: `${order.order_ref}-${Date.now().toString().slice(-4)}`,
+        tx_ref: `${docRef}-${Date.now().toString().slice(-4)}`,
         amount: Number(order.total_ugx),
         currency: 'UGX',
-        redirect_url: `${origin}/?order=${order.order_ref}`,
+        redirect_url: `${origin}/?order=${docRef}`,
         payment_options: 'mobilemoneyuganda, card',
         customer: {
           email: order.customer_email || 'orders@chefhub.ug',
@@ -169,7 +214,7 @@ export async function PUT(req: Request) {
           name: order.customer_name,
         },
         customizations: {
-          title: `Quoted Order ${order.order_ref}`,
+          title: `Invoice ${docRef}`,
           description: String(order.items_summary).slice(0, 120),
         },
       }),
@@ -186,7 +231,7 @@ export async function PUT(req: Request) {
   }
 }
 
-// Chef updates quote price and/or order status in /admin
+// Chef issues quotation (auto-generates CHF-INV-2027-001...) or confirms payment (auto-generates CHF-RCPT-2027-001...)
 export async function PATCH(req: Request) {
   const cookieStore = await cookies();
   if (cookieStore.get('admin_session')?.value !== 'authenticated') {
@@ -195,21 +240,55 @@ export async function PATCH(req: Request) {
 
   try {
     const { id, status, total_ugx } = await req.json();
+    const existingRows = await sql`
+      SELECT id, invoice_no, receipt_no, status FROM orders WHERE id = ${Number(id)} LIMIT 1
+    `;
+    const existing = existingRows[0];
+    if (!existing) {
+      return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+    }
 
+    let invoiceNo = existing.invoice_no;
+    let receiptNo = existing.receipt_no;
+
+    // Auto-generate sequential invoice/quotation number when quote price is entered
     if (total_ugx !== undefined && Number(total_ugx) > 0) {
+      if (!invoiceNo) {
+        invoiceNo = await generateNextInvoiceNo();
+      }
       const nextStatus = status || 'quoted';
+      if ((nextStatus === 'paid' || nextStatus === 'preparing' || nextStatus === 'delivered') && !receiptNo) {
+        receiptNo = await generateNextReceiptNo();
+      }
       await sql`
         UPDATE orders
-        SET total_ugx = ${Number(total_ugx)}, status = ${nextStatus}
+        SET total_ugx = ${Number(total_ugx)},
+            status = ${nextStatus},
+            invoice_no = ${invoiceNo},
+            receipt_no = ${receiptNo}
         WHERE id = ${Number(id)}
       `;
-    } else if (status) {
+      return NextResponse.json({ success: true, invoice_no: invoiceNo, receipt_no: receiptNo });
+    }
+
+    // Auto-generate sequential receipt number when status changes to paid/preparing/delivered
+    if (status) {
+      if ((status === 'paid' || status === 'preparing' || status === 'delivered') && !receiptNo) {
+        receiptNo = await generateNextReceiptNo();
+      }
+      if ((status === 'paid' || status === 'preparing' || status === 'delivered') && !invoiceNo) {
+        invoiceNo = await generateNextInvoiceNo();
+      }
       await sql`
-        UPDATE orders SET status = ${status} WHERE id = ${Number(id)}
+        UPDATE orders
+        SET status = ${status},
+            invoice_no = ${invoiceNo},
+            receipt_no = ${receiptNo}
+        WHERE id = ${Number(id)}
       `;
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, invoice_no: invoiceNo, receipt_no: receiptNo });
   } catch {
     return NextResponse.json({ error: 'Failed to update order' }, { status: 500 });
   }
@@ -223,8 +302,12 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: 'Order reference is required.' }, { status: 400 });
     }
 
+    const cleanRef = order_ref.trim();
     const rows = await sql`
-      SELECT status FROM orders WHERE UPPER(order_ref) = UPPER(${order_ref.trim()}) LIMIT 1
+      SELECT status FROM orders
+      WHERE UPPER(order_ref) = UPPER(${cleanRef})
+         OR UPPER(invoice_no) = UPPER(${cleanRef})
+      LIMIT 1
     `;
     const order = rows[0];
 
@@ -242,7 +325,8 @@ export async function DELETE(req: Request) {
     await sql`
       UPDATE orders
       SET status = 'cancelled_by_client'
-      WHERE UPPER(order_ref) = UPPER(${order_ref.trim()})
+      WHERE UPPER(order_ref) = UPPER(${cleanRef})
+         OR UPPER(invoice_no) = UPPER(${cleanRef})
     `;
 
     return NextResponse.json({ success: true });
