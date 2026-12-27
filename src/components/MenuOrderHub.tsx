@@ -294,7 +294,7 @@ export default function MenuOrderHub({
                       : 'border-slate-200 text-slate-700'
                   }`}
                 >
-                  PayPal (~${usdEquivalent} USD)
+                  PayPal
                   <span className="block font-normal text-slate-500 mt-0.5">International &amp; diaspora orders</span>
                 </button>
 
@@ -353,7 +353,7 @@ export default function MenuOrderHub({
                 </a>
                 {orderResult.method === 'PAYPAL' && (
                   <a
-                    href={`${ppBase}${paypalHandle}`}
+                    href={`${ppBase}${paypalHandle}/${Math.max(2, Math.round(orderResult.totalUgx / 4370))}USD`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
