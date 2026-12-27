@@ -2,16 +2,20 @@
 import { sql } from '@/lib/db';
 import SupportBox from '@/components/SupportBox';
 
-import { connection } from 'next/server';
-
 export default async function HomePage() {
-  await connection();
-  const posts = await sql`
-    SELECT id, title, slug, excerpt, category, cover_image_url, is_premium, price_ugx, created_at
-    FROM posts
-    WHERE published = TRUE
-    ORDER BY created_at DESC
-  `;
+  let posts: Record<string, any>[] = [];
+  let dbError = '';
+
+  try {
+    posts = await sql`
+      SELECT id, title, slug, excerpt, category, cover_image_url, is_premium, price_ugx, created_at
+      FROM posts
+      WHERE published = TRUE
+      ORDER BY created_at DESC
+    `;
+  } catch (err: any) {
+    dbError = err?.message || 'Database connection error';
+  }
 
   const paypalHandle = process.env.PAYPAL_ME_HANDLE || 'ClientPayPalHandle';
 
@@ -34,6 +38,12 @@ export default async function HomePage() {
       </header>
 
       <div className="max-w-4xl mx-auto px-4 py-8">
+        {dbError && (
+          <div className="bg-red-50 border border-red-200 text-red-800 rounded-xl p-4 mb-6 text-sm">
+            <strong>Database Notice:</strong> {dbError}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {posts.map((post) => (
             <article
@@ -76,7 +86,7 @@ export default async function HomePage() {
           ))}
         </div>
 
-        {posts.length === 0 && (
+        {!dbError && posts.length === 0 && (
           <div className="bg-white border border-slate-200 rounded-xl p-8 text-center">
             <p className="text-slate-600">No articles published yet.</p>
             <Link href="/admin" className="inline-block mt-3 text-sm font-semibold text-amber-700 hover:underline">
