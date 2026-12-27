@@ -7,6 +7,7 @@ interface DishItem {
   title: string;
   category: string;
   price_ugx: number;
+  cover_image_url: string;
   published: boolean;
 }
 
@@ -21,7 +22,6 @@ interface OrderItem {
   payment_method: string;
   status: string;
   notes: string;
-  created_at: string;
 }
 
 export default function ChefAdminPage() {
@@ -33,8 +33,9 @@ export default function ChefAdminPage() {
   const [category, setCategory] = useState('Signature Mains');
   const [priceUgx, setPriceUgx] = useState(20000);
   const [coverImageUrl, setCoverImageUrl] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [excerpt, setExcerpt] = useState('');
-  const [content, setContent] = useState('');
   const [published, setPublished] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -78,6 +79,38 @@ export default function ChefAdminPage() {
     }
   }
 
+  async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingPhoto(true);
+    setMessage('');
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', 'chef_dishes');
+
+    const cloudinaryEndpoint = 'https://api.cloudinary.' + 'com/v1_1/wyho4auo/image/upload';
+
+    try {
+      const res = await fetch(cloudinaryEndpoint, {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.secure_url) {
+        setCoverImageUrl(data.secure_url);
+        setMessage('Photo uploaded cleanly!');
+      } else {
+        setMessage(data.error?.message || 'Photo upload failed—check that chef_dishes preset is Unsigned.');
+      }
+    } catch {
+      setMessage('Network error while uploading photo.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
   async function handleAddDish(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -89,8 +122,9 @@ export default function ChefAdminPage() {
       body: JSON.stringify({
         title,
         excerpt,
-        content: content || excerpt || title,
+        content: excerpt || title,
         cover_image_url: coverImageUrl,
+        video_url: videoUrl,
         category,
         is_premium: false,
         price_ugx: Number(priceUgx),
@@ -100,11 +134,11 @@ export default function ChefAdminPage() {
 
     setSaving(false);
     if (res.ok) {
-      setMessage('Dish added to live menu!');
+      setMessage('Dish published to live menu!');
       setTitle('');
       setExcerpt('');
-      setContent('');
       setCoverImageUrl('');
+      setVideoUrl('');
       loadDashboardData();
     } else {
       const err = await res.json();
@@ -118,9 +152,7 @@ export default function ChefAdminPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, status }),
     });
-    if (res.ok) {
-      loadDashboardData();
-    }
+    if (res.ok) loadDashboardData();
   }
 
   if (!authenticated) {
@@ -151,14 +183,14 @@ export default function ChefAdminPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-extrabold">Chef Kitchen &amp; Orders Dashboard</h1>
-            <p className="text-xs text-slate-500">Manage today&apos;s menu and track incoming meal orders</p>
+            <p className="text-xs text-slate-500">Upload dish photos, share cooking videos, and manage orders</p>
           </div>
           <a href="/" className="text-sm font-bold text-amber-700 hover:underline">
             View Live Food Hub &rarr;
           </a>
         </div>
 
-        {/* Incoming Orders Section */}
+        {/* Incoming Orders */}
         <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold">Incoming Meal Orders ({orders.length})</h2>
@@ -167,19 +199,19 @@ export default function ChefAdminPage() {
               onClick={loadDashboardData}
               className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg"
             >
-              Refresh Orders
+              Refresh
             </button>
           </div>
 
           {orders.length === 0 ? (
-            <p className="text-sm text-slate-500">No customer orders yet. Place a test order on the home page to see it here!</p>
+            <p className="text-sm text-slate-500">No orders yet. Add a dish below and place a test order on the home page!</p>
           ) : (
             <div className="divide-y divide-slate-200">
               {orders.map((order) => (
                 <div key={order.id} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-sm text-slate-900">#{order.order_ref}</span>
+                      <span className="font-bold text-sm">#{order.order_ref}</span>
                       <span className="text-xs font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">
                         {Number(order.total_ugx).toLocaleString()} UGX &bull; {order.payment_method}
                       </span>
@@ -187,34 +219,31 @@ export default function ChefAdminPage() {
                         {order.status}
                       </span>
                     </div>
-                    <p className="text-sm font-medium text-slate-800">{order.items_summary}</p>
+                    <p className="text-sm font-medium">{order.items_summary}</p>
                     <p className="text-xs text-slate-600">
-                      Customer: <strong>{order.customer_name}</strong> ({order.customer_phone}) &bull; Delivery: <strong>{order.delivery_location}</strong>
+                      {order.customer_name} ({order.customer_phone}) &bull; {order.delivery_location}
                     </p>
-                    {order.notes && <p className="text-xs text-amber-800">Note: {order.notes}</p>}
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={order.status}
-                      onChange={(e) => handleOrderStatus(order.id, e.target.value)}
-                      className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white"
-                    >
-                      <option value="pending">Pending</option>
-                      <option value="paid">Paid</option>
-                      <option value="preparing">Preparing</option>
-                      <option value="delivered">Delivered</option>
-                    </select>
-                  </div>
+                  <select
+                    value={order.status}
+                    onChange={(e) => handleOrderStatus(order.id, e.target.value)}
+                    className="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="paid">Paid</option>
+                    <option value="preparing">Preparing</option>
+                    <option value="delivered">Delivered</option>
+                  </select>
                 </div>
               ))}
             </div>
           )}
         </section>
 
-        {/* Add New Menu Dish Form */}
+        {/* Add Dish Form with Direct Photo Upload */}
         <form onSubmit={handleAddDish} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-          <h2 className="text-lg font-bold">Add Dish to Menu</h2>
+          <h2 className="text-lg font-bold">Add Dish or Cooking Reel</h2>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="md:col-span-2">
@@ -224,7 +253,7 @@ export default function ChefAdminPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm"
-                placeholder="e.g., Charcoal Grilled Tilapia with Plantain & Kachumbari"
+                placeholder="e.g., Pan-Seared Tilapia in Coconut Curry Sauce"
                 required
               />
             </div>
@@ -260,25 +289,51 @@ export default function ChefAdminPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Food Photo URL (Optional)</label>
+              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                Upload Dish Photo from Phone/PC
+              </label>
               <input
-                type="url"
-                value={coverImageUrl}
-                onChange={(e) => setCoverImageUrl(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm"
-                placeholder="Paste direct photo link..."
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                disabled={uploadingPhoto}
+                className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-100 file:text-amber-900 hover:file:bg-amber-200"
               />
+              {uploadingPhoto && <p className="text-xs text-amber-700 mt-1">Uploading photo to Cloudinary...</p>}
             </div>
           </div>
 
+          {coverImageUrl && (
+            <div className="flex items-center gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <img src={coverImageUrl} alt="Dish preview" className="w-20 h-20 object-cover rounded-lg" />
+              <div className="text-xs text-slate-600 break-all">
+                <p className="font-bold text-emerald-700">Photo Ready!</p>
+                <p>{coverImageUrl}</p>
+              </div>
+            </div>
+          )}
+
           <div>
-            <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Ingredients &amp; Description *</label>
+            <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+              Cooking Video / Reel Link (Optional — YouTube, TikTok, or Instagram Reel URL)
+            </label>
+            <input
+              type="url"
+              value={videoUrl}
+              onChange={(e) => setVideoUrl(e.target.value)}
+              className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm"
+              placeholder="Paste YouTube Shorts, TikTok, or Instagram Reel link..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Ingredients &amp; Story *</label>
             <textarea
               rows={3}
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value)}
               className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm"
-              placeholder="Describe portion size, sides included, spice level..."
+              placeholder="Describe the ingredients, sides included, and what makes this dish special..."
               required
             />
           </div>
@@ -286,36 +341,39 @@ export default function ChefAdminPage() {
           <div className="flex items-center justify-between pt-2">
             <label className="flex items-center gap-2 text-sm font-medium">
               <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />
-              Available on live menu immediately
+              Publish to live menu
             </label>
 
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || uploadingPhoto}
               className="bg-slate-900 hover:bg-amber-600 text-white font-bold px-6 py-2.5 rounded-xl text-sm transition"
             >
-              {saving ? 'Saving...' : 'Add Dish to Menu'}
+              {saving ? 'Saving...' : 'Publish Dish'}
             </button>
           </div>
 
           {message && <p className="text-sm font-semibold text-emerald-700">{message}</p>}
         </form>
 
-        {/* Current Menu Items */}
+        {/* Active Menu */}
         <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
           <h2 className="text-lg font-bold mb-4">Active Menu Items ({dishes.length})</h2>
           <div className="divide-y divide-slate-200">
             {dishes.map((dish) => (
               <div key={dish.id} className="py-3 flex items-center justify-between">
-                <div>
-                  <p className="font-bold text-sm">{dish.title}</p>
-                  <p className="text-xs text-slate-500">
-                    {dish.category} &bull; {Number(dish.price_ugx || 15000).toLocaleString()} UGX
-                  </p>
+                <div className="flex items-center gap-3">
+                  {dish.cover_image_url && (
+                    <img src={dish.cover_image_url} alt={dish.title} className="w-12 h-12 rounded-lg object-cover" />
+                  )}
+                  <div>
+                    <p className="font-bold text-sm">{dish.title}</p>
+                    <p className="text-xs text-slate-500">
+                      {dish.category} &bull; {Number(dish.price_ugx || 15000).toLocaleString()} UGX
+                    </p>
+                  </div>
                 </div>
-                <span className="text-xs font-semibold text-emerald-700">
-                  {dish.published ? 'Live' : 'Hidden'}
-                </span>
+                <span className="text-xs font-semibold text-emerald-700">Live</span>
               </div>
             ))}
           </div>
