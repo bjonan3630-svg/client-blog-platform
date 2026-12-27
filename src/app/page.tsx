@@ -2,9 +2,10 @@
 import { sql } from '@/lib/db';
 import SupportBox from '@/components/SupportBox';
 
-export const dynamic = 'force-dynamic';
+import { connection } from 'next/server';
 
 export default async function HomePage() {
+  await connection();
   const posts = await sql`
     SELECT id, title, slug, excerpt, category, cover_image_url, is_premium, price_ugx, created_at
     FROM posts
