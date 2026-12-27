@@ -6,6 +6,9 @@ interface DishItem {
   id: number;
   title: string;
   category: string;
+  meal_type?: string;
+  cuisine?: string;
+  main_ingredient?: string;
   price_ugx: number;
   cover_image_url: string;
   published: boolean;
@@ -41,6 +44,9 @@ export default function ChefAdminPage() {
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Recipes');
+  const [mealType, setMealType] = useState('Lunch');
+  const [cuisine, setCuisine] = useState('African');
+  const [mainIngredient, setMainIngredient] = useState('Chicken');
   const [priceUgx, setPriceUgx] = useState(20000);
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
@@ -79,7 +85,6 @@ export default function ChefAdminPage() {
   useEffect(() => {
     loadDashboardData();
   }, []);
-
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setAuthError('');
@@ -143,6 +148,9 @@ export default function ChefAdminPage() {
         cover_image_url: coverImageUrl,
         video_url: videoUrl,
         category,
+        meal_type: mealType,
+        cuisine,
+        main_ingredient: mainIngredient,
         is_premium: false,
         price_ugx: Number(priceUgx),
         published,
@@ -225,6 +233,7 @@ export default function ChefAdminPage() {
     );
     return 'https://wa.' + `me/${customerWa}?text=${quoteMsg}`;
   }
+
   if (!authenticated) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -246,7 +255,6 @@ export default function ChefAdminPage() {
       </main>
     );
   }
-
   return (
     <main className="min-h-screen bg-slate-50 p-4 md:p-8 text-slate-900">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -260,7 +268,6 @@ export default function ChefAdminPage() {
           </a>
         </div>
 
-        {/* Incoming Orders & Quotes */}
         <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold">Incoming Orders &amp; Quote Requests ({orders.length})</h2>
@@ -391,7 +398,6 @@ export default function ChefAdminPage() {
           )}
         </section>
 
-        {/* Add Dish Form */}
         <form onSubmit={handleAddDish} className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
           <h2 className="text-lg font-bold">Add Dish or Cooking Reel</h2>
 
@@ -452,6 +458,55 @@ export default function ChefAdminPage() {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Meal Type</label>
+              <select
+                value={mealType}
+                onChange={(e) => setMealType(e.target.value)}
+                className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white"
+              >
+                <option value="Breakfast">Breakfast</option>
+                <option value="Lunch">Lunch</option>
+                <option value="Dinner">Dinner</option>
+                <option value="Appetizers">Appetizers</option>
+                <option value="Desserts">Desserts</option>
+                <option value="Snacks">Snacks</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Cuisine</label>
+              <select
+                value={cuisine}
+                onChange={(e) => setCuisine(e.target.value)}
+                className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white"
+              >
+                <option value="Mediterranean">Mediterranean</option>
+                <option value="Intercontinental">Intercontinental</option>
+                <option value="Asian">Asian</option>
+                <option value="African">African</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Main Ingredient</label>
+              <select
+                value={mainIngredient}
+                onChange={(e) => setMainIngredient(e.target.value)}
+                className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white"
+              >
+                <option value="Chicken">Chicken</option>
+                <option value="Beef">Beef</option>
+                <option value="Fish">Fish</option>
+                <option value="Pork">Pork</option>
+                <option value="Lamb">Lamb</option>
+                <option value="Eggs">Eggs</option>
+                <option value="Cheese">Cheese</option>
+              </select>
+            </div>
+          </div>
+
           {coverImageUrl && (
             <div className="flex items-center gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
               <img src={coverImageUrl} alt="Dish preview" className="w-20 h-20 object-cover rounded-lg" />
@@ -505,7 +560,6 @@ export default function ChefAdminPage() {
           {message && <p className="text-sm font-semibold text-emerald-700">{message}</p>}
         </form>
 
-        {/* Active Menu */}
         <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
           <h2 className="text-lg font-bold mb-4">Active Menu Items ({dishes.length})</h2>
           <div className="divide-y divide-slate-200">
@@ -518,7 +572,7 @@ export default function ChefAdminPage() {
                   <div>
                     <p className="font-bold text-sm">{dish.title}</p>
                     <p className="text-xs text-slate-500">
-                      {dish.category} &bull; {Number(dish.price_ugx || 15000).toLocaleString()} UGX
+                      {dish.category} &bull; {dish.meal_type || 'Lunch'} &bull; {dish.cuisine || 'African'} &bull; {dish.main_ingredient || 'Chicken'} &bull; {Number(dish.price_ugx || 15000).toLocaleString()} UGX
                     </p>
                   </div>
                 </div>

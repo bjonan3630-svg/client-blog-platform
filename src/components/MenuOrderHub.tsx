@@ -9,6 +9,9 @@ export interface Dish {
   excerpt: string | null;
   content: string;
   category: string;
+  meal_type?: string | null;
+  cuisine?: string | null;
+  main_ingredient?: string | null;
   cover_image_url: string | null;
   video_url?: string | null;
   price_ugx: number;
@@ -21,6 +24,7 @@ interface MenuOrderHubProps {
 }
 
 type OrderTrayType = 'MENU' | 'CUSTOM_MEAL' | 'CATERING';
+type RecipeFilterGroup = 'ALL' | 'MEAL' | 'CUISINE' | 'INGREDIENT';
 
 interface TrackedOrder {
   order_ref: string;
@@ -35,12 +39,20 @@ interface TrackedOrder {
   status: string;
 }
 
+const MEAL_OPTIONS = ['Breakfast', 'Lunch', 'Dinner', 'Appetizers', 'Desserts', 'Snacks'];
+const CUISINE_OPTIONS = ['Mediterranean', 'Intercontinental', 'Asian', 'African'];
+const INGREDIENT_OPTIONS = ['Chicken', 'Beef', 'Fish', 'Pork', 'Lamb', 'Eggs', 'Cheese'];
+
 export default function MenuOrderHub({
   dishes,
   paypalHandle,
   chefWhatsapp,
 }: MenuOrderHubProps) {
   const [activeTab, setActiveTab] = useState('Recipes');
+  const [recipeFilterGroup, setRecipeFilterGroup] = useState<RecipeFilterGroup>('ALL');
+  const [selectedSubFilter, setSelectedSubFilter] = useState<string>('');
+  const [recipeSearchText, setRecipeSearchText] = useState('');
+
   const [activeTray, setActiveTray] = useState<OrderTrayType>('MENU');
   const [cart, setCart] = useState<Record<number, number>>({});
 
@@ -151,10 +163,45 @@ export default function MenuOrderHub({
 
   const navTabs = ['Recipes', 'Cooking', 'Culture', 'Videos', 'Direct Kitchen Order'];
 
-  const filteredDishes =
-    activeTab === 'Videos'
-      ? dishes.filter((d) => d.video_url && d.video_url.trim().length > 0)
-      : dishes.filter((d) => (d.category || '').toLowerCase() === activeTab.toLowerCase());
+  const filteredDishes = dishes.filter((d) => {
+    if (activeTab === 'Videos') {
+      return Boolean(d.video_url && d.video_url.trim().length > 0);
+    }
+
+    const matchesCategory = (d.category || '').toLowerCase() === activeTab.toLowerCase();
+    if (!matchesCategory) return false;
+
+    if (activeTab === 'Recipes') {
+      const q = recipeSearchText.trim().toLowerCase();
+      if (q) {
+        const haystack = `${d.title} ${d.excerpt || ''} ${d.meal_type || ''} ${d.cuisine || ''} ${d.main_ingredient || ''}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+
+      if (recipeFilterGroup === 'MEAL' && selectedSubFilter) {
+        const target = selectedSubFilter.toLowerCase();
+        const tagMatch = (d.meal_type || '').toLowerCase() === target;
+        const textMatch = `${d.title} ${d.excerpt || ''}`.toLowerCase().includes(target);
+        return tagMatch || textMatch;
+      }
+
+      if (recipeFilterGroup === 'CUISINE' && selectedSubFilter) {
+        const target = selectedSubFilter.toLowerCase();
+        const tagMatch = (d.cuisine || '').toLowerCase() === target;
+        const textMatch = `${d.title} ${d.excerpt || ''}`.toLowerCase().includes(target);
+        return tagMatch || textMatch;
+      }
+
+      if (recipeFilterGroup === 'INGREDIENT' && selectedSubFilter) {
+        const target = selectedSubFilter.toLowerCase();
+        const tagMatch = (d.main_ingredient || '').toLowerCase() === target;
+        const textMatch = `${d.title} ${d.excerpt || ''}`.toLowerCase().includes(target);
+        return tagMatch || textMatch;
+      }
+    }
+
+    return true;
+  });
 
   function addToCart(id: number) {
     setCart((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
@@ -292,6 +339,14 @@ export default function MenuOrderHub({
       trackedOrder.status === 'quoted' ||
       trackedOrder.status === 'pending');
 
+  const activeSubOptions =
+    recipeFilterGroup === 'MEAL'
+      ? MEAL_OPTIONS
+      : recipeFilterGroup === 'CUISINE'
+      ? CUISINE_OPTIONS
+      : recipeFilterGroup === 'INGREDIENT'
+      ? INGREDIENT_OPTIONS
+      : [];
   return (
     <div className="space-y-8">
       {/* Black Editorial Navigation Bar */}
@@ -861,15 +916,114 @@ export default function MenuOrderHub({
           </div>
         </section>
       ) : (
-        /* Tab View 2: Recipes, Cooking, Culture, or Videos Grid */
+        /* Tab View 2: Recipes (By Meal / By Cuisine / By Ingredients), Cooking, Culture, or Videos */
         <>
+          {activeTab === 'Recipes' && (
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (recipeFilterGroup === 'MEAL') {
+                        setRecipeFilterGroup('ALL');
+                        setSelectedSubFilter('');
+                      } else {
+                        setRecipeFilterGroup('MEAL');
+                        setSelectedSubFilter(MEAL_OPTIONS[0]);
+                      }
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition ${
+                      recipeFilterGroup === 'MEAL'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-amber-100'
+                    }`}
+                  >
+                    By Meal
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (recipeFilterGroup === 'CUISINE') {
+                        setRecipeFilterGroup('ALL');
+                        setSelectedSubFilter('');
+                      } else {
+                        setRecipeFilterGroup('CUISINE');
+                        setSelectedSubFilter(CUISINE_OPTIONS[0]);
+                      }
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition ${
+                      recipeFilterGroup === 'CUISINE'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-amber-100'
+                    }`}
+                  >
+                    By Cuisine
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (recipeFilterGroup === 'INGREDIENT') {
+                        setRecipeFilterGroup('ALL');
+                        setSelectedSubFilter('');
+                      } else {
+                        setRecipeFilterGroup('INGREDIENT');
+                        setSelectedSubFilter(INGREDIENT_OPTIONS[0]);
+                      }
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition ${
+                      recipeFilterGroup === 'INGREDIENT'
+                        ? 'bg-amber-600 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-amber-100'
+                    }`}
+                  >
+                    By Ingredients
+                  </button>
+                </div>
+
+                <input
+                  type="text"
+                  placeholder="Search recipes or ingredients..."
+                  value={recipeSearchText}
+                  onChange={(e) => setRecipeSearchText(e.target.value)}
+                  className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-900 w-full md:w-60"
+                />
+              </div>
+
+              {activeSubOptions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                  {activeSubOptions.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setSelectedSubFilter(opt)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition ${
+                        selectedSubFilter === opt
+                          ? 'bg-slate-900 text-amber-400 shadow-sm'
+                          : 'bg-amber-50 text-amber-950 border border-amber-200 hover:bg-amber-100'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {filteredDishes.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2">
               <p className="text-sm font-semibold text-slate-700">
-                No items posted under <strong>{activeTab}</strong> yet.
+                No recipes matched{' '}
+                <strong>
+                  {selectedSubFilter ? `${selectedSubFilter} (${activeTab})` : activeTab}
+                </strong>
+                .
               </p>
               <p className="text-xs text-slate-500">
-                Log into <strong>Chef Kitchen Login</strong> to add dishes or reels under {activeTab}.
+                Log into <strong>Chef Kitchen Login</strong> to add dishes tagged with Meal, Cuisine, and Main Ingredient.
               </p>
             </div>
           ) : (
@@ -897,10 +1051,27 @@ export default function MenuOrderHub({
 
                     <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                       <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
-                            {dish.category}
-                          </span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
+                              {dish.category}
+                            </span>
+                            {dish.meal_type && (
+                              <span className="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                                {dish.meal_type}
+                              </span>
+                            )}
+                            {dish.cuisine && (
+                              <span className="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                                {dish.cuisine}
+                              </span>
+                            )}
+                            {dish.main_ingredient && (
+                              <span className="text-[11px] font-semibold bg-amber-50 text-amber-900 px-2 py-0.5 rounded">
+                                {dish.main_ingredient}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-sm font-extrabold text-slate-900 bg-amber-100 px-3 py-1 rounded-full">
                             {price.toLocaleString()} UGX
                           </span>

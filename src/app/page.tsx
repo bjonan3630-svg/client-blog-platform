@@ -14,7 +14,8 @@ export default async function HomePage() {
 
   try {
     const rows = await sql`
-      SELECT id, title, slug, excerpt, content, category, cover_image_url, video_url, price_ugx
+      SELECT id, title, slug, excerpt, content, category, meal_type, cuisine, main_ingredient,
+             cover_image_url, video_url, price_ugx
       FROM posts
       WHERE published = TRUE
       ORDER BY created_at DESC
@@ -45,12 +46,6 @@ export default async function HomePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <a
-              href="#order-tray"
-              className="text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white px-4 py-2.5 rounded-xl transition"
-            >
-              Order Tray
-            </a>
             <Link
               href="/admin"
               className="text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4 py-2.5 rounded-xl"

@@ -13,7 +13,8 @@ function slugify(text: string) {
 export async function GET() {
   try {
     const posts = await sql`
-      SELECT id, title, slug, excerpt, category, cover_image_url, video_url, is_premium, price_ugx, published, created_at
+      SELECT id, title, slug, excerpt, category, meal_type, cuisine, main_ingredient,
+             cover_image_url, video_url, is_premium, price_ugx, published, created_at
       FROM posts
       ORDER BY created_at DESC
     `;
@@ -33,7 +34,20 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const { title, excerpt, content, cover_image_url, video_url, category, is_premium, price_ugx, published } = body;
+    const {
+      title,
+      excerpt,
+      content,
+      cover_image_url,
+      video_url,
+      category,
+      meal_type,
+      cuisine,
+      main_ingredient,
+      is_premium,
+      price_ugx,
+      published,
+    } = body;
 
     if (!title) {
       return NextResponse.json({ error: 'Dish title is required' }, { status: 400 });
@@ -42,7 +56,10 @@ export async function POST(req: Request) {
     const slug = `${slugify(title)}-${Date.now().toString().slice(-4)}`;
 
     const result = await sql`
-      INSERT INTO posts (title, slug, excerpt, content, cover_image_url, video_url, category, is_premium, price_ugx, published)
+      INSERT INTO posts (
+        title, slug, excerpt, content, cover_image_url, video_url,
+        category, meal_type, cuisine, main_ingredient, is_premium, price_ugx, published
+      )
       VALUES (
         ${title},
         ${slug},
@@ -50,7 +67,10 @@ export async function POST(req: Request) {
         ${content || excerpt || title},
         ${cover_image_url || ''},
         ${video_url || ''},
-        ${category || 'Signature Mains'},
+        ${category || 'Recipes'},
+        ${meal_type || 'Lunch'},
+        ${cuisine || 'African'},
+        ${main_ingredient || 'Chicken'},
         ${Boolean(is_premium)},
         ${Number(price_ugx) || 0},
         ${Boolean(published)}
