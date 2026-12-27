@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       });
     }
 
-    const flwRes = await fetch('https://flutterwave.com', {
+    const flwRes = await fetch('https://api.flutterwave.com/v3/payments', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${flwSecret}`,
