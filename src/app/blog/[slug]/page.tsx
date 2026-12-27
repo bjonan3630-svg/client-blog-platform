@@ -1,4 +1,5 @@
 ﻿import Link from 'next/link';
+import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
 import { sql } from '@/lib/db';
 import SupportBox from '@/components/SupportBox';
@@ -12,6 +13,7 @@ export default async function ArticlePage({
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ tx_ref?: string }>;
 }) {
+  await connection();
   await connection();
   const { slug } = await params;
   const { tx_ref } = await searchParams;

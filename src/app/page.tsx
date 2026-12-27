@@ -1,8 +1,10 @@
 ﻿import Link from 'next/link';
+import { connection } from 'next/server';
 import { sql } from '@/lib/db';
 import SupportBox from '@/components/SupportBox';
 
 export default async function HomePage() {
+  await connection();
   let posts: Record<string, any>[] = [];
   let dbError = '';
 
