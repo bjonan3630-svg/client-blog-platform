@@ -340,7 +340,11 @@ export default function MenuOrderHub({
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <a
+<<<<<<< HEAD
+                  href={`${ppBase}${paypalHandle}`}
+=======
                   href={`${waBase}${chefWhatsapp}?text=${whatsappText}`}
+>>>>>>> 56811b031dc6364670e14293c5bbece4129abcf4
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg"
@@ -349,7 +353,7 @@ export default function MenuOrderHub({
                 </a>
                 {orderResult.method === 'PAYPAL' && (
                   <a
-                    href={`${ppBase}${paypalHandle}/${Math.max(2, Math.round(orderResult.totalUgx / 3700))}USD`}
+                    href={`${ppBase}${paypalHandle}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
