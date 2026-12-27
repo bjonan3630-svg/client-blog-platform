@@ -75,7 +75,6 @@ export default function MenuOrderHub({
 
   const totalCount = cartItems.reduce((sum, item) => sum + item.qty, 0);
   const totalUgx = cartItems.reduce((sum, item) => sum + Number(item.dish.price_ugx || 15000) * item.qty, 0);
-  const usdEquivalent = Math.max(2, Math.round(totalUgx / 3700));
   const itemsSummary = cartItems
     .map((item) => `${item.qty}x ${item.dish.title} (${(Number(item.dish.price_ugx || 15000) * item.qty).toLocaleString()} UGX)`)
     .join(', ');
@@ -340,7 +339,6 @@ export default function MenuOrderHub({
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <a
-                  href={`${ppBase}${paypalHandle}`}
                   href={`${waBase}${chefWhatsapp}?text=${whatsappText}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -350,7 +348,7 @@ export default function MenuOrderHub({
                 </a>
                 {orderResult.method === 'PAYPAL' && (
                   <a
-                    href={`${ppBase}${paypalHandle}/${Math.max(2, Math.round(orderResult.totalUgx / 4370))}USD`}
+                    href={`${ppBase}${paypalHandle}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
