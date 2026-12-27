@@ -14,6 +14,12 @@ export interface Dish {
   price_ugx: number;
 }
 
+interface MenuOrderHubProps {
+  dishes: Dish[];
+  paypalHandle: string;
+  chefWhatsapp: string;
+}
+
 export default function MenuOrderHub({
   dishes,
   paypalHandle,
