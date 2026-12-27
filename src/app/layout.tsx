@@ -1,9 +1,25 @@
-﻿import type { Metadata } from "next";
+﻿import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "The Creator Journal | Insights & Stories",
-  description: "Articles, guides, and stories with instant Mobile Money and PayPal support.",
+  title: "Chef's Table & Food Hub",
+  description: "Watch cooking reels, browse recipes, and order fresh meals or event catering.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Chef's Hub",
+  },
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#090d16",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -13,7 +29,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="antialiased bg-slate-50 text-slate-900">
+      <body className="antialiased bg-[#faf8f5] text-slate-900">
         {children}
       </body>
     </html>
