@@ -75,16 +75,24 @@ export default function MenuOrderHub({
 
   const totalCount = cartItems.reduce((sum, item) => sum + item.qty, 0);
   const totalUgx = cartItems.reduce((sum, item) => sum + Number(item.dish.price_ugx || 15000) * item.qty, 0);
-  const itemsSummary = cartItems
+  const isCustomRequest = cartItems.length === 0;
+
+  const menuSummary = cartItems
     .map((item) => `${item.qty}x ${item.dish.title} (${(Number(item.dish.price_ugx || 15000) * item.qty).toLocaleString()} UGX)`)
     .join(', ');
+
+  const finalSummary = isCustomRequest
+    ? `Custom Meal / Catering Request: ${notes.trim()}`
+    : notes.trim()
+    ? `${menuSummary} | Notes: ${notes.trim()}`
+    : menuSummary;
 
   async function handlePlaceOrder(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg('');
 
-    if (cartItems.length === 0) {
-      setErrorMsg('Please add at least one dish to your order tray first.');
+    if (isCustomRequest && !notes.trim()) {
+      setErrorMsg('Please describe your custom meal, event date, or guest count below—or add a dish from the menu.');
       return;
     }
 
@@ -97,7 +105,7 @@ export default function MenuOrderHub({
         customer_phone: customerPhone,
         customer_email: customerEmail,
         delivery_location: deliveryLocation,
-        items_summary: itemsSummary,
+        items_summary: finalSummary,
         total_ugx: totalUgx,
         payment_method: paymentMethod,
         notes,
@@ -119,7 +127,7 @@ export default function MenuOrderHub({
 
     setOrderResult({
       orderRef: data.orderRef,
-      summary: itemsSummary,
+      summary: finalSummary,
       totalUgx,
       method: paymentMethod,
     });
@@ -128,7 +136,9 @@ export default function MenuOrderHub({
 
   const whatsappText = orderResult
     ? encodeURIComponent(
-        `Hello Chef! I just placed order *${orderResult.orderRef}*:\n• Items: ${orderResult.summary}\n• Total: ${orderResult.totalUgx.toLocaleString()} UGX\n• Payment: ${orderResult.method}\n• Name: ${customerName} (${customerPhone})\n• Delivery: ${deliveryLocation}`
+        `Hello Chef! I just sent request *${orderResult.orderRef}*:\n• Details: ${orderResult.summary}\n• Total: ${
+          orderResult.totalUgx > 0 ? `${orderResult.totalUgx.toLocaleString()} UGX` : 'Quote Requested'
+        }\n• Preferred Payment: ${orderResult.method}\n• Name: ${customerName} (${customerPhone})\n• Location: ${deliveryLocation}`
       )
     : '';
 
@@ -169,17 +179,23 @@ export default function MenuOrderHub({
         </div>
       </nav>
 
-      {/* Tab View 1: Direct Kitchen Order Checkout Box */}
+      {/* Tab View 1: Direct Kitchen Order & Custom Catering Request */}
       {activeTab === 'Direct Kitchen Order' ? (
         <section id="order-tray" className="bg-white border-2 border-amber-500 rounded-2xl p-6 shadow-md space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">Direct Kitchen Order</span>
-              <h2 className="text-xl font-extrabold text-slate-900">Your Meal Tray &amp; Delivery Checkout</h2>
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                Direct Kitchen Order &amp; Custom Catering
+              </span>
+              <h2 className="text-xl font-extrabold text-slate-900">
+                {isCustomRequest ? 'Custom Meal or Event Catering Request' : 'Your Meal Tray & Delivery Checkout'}
+              </h2>
             </div>
             <div className="text-right">
               <p className="text-xs text-slate-500">Order Total</p>
-              <p className="text-2xl font-extrabold text-amber-700">{totalUgx.toLocaleString()} UGX</p>
+              <p className="text-2xl font-extrabold text-amber-700">
+                {totalUgx > 0 ? `${totalUgx.toLocaleString()} UGX` : 'Custom Quote'}
+              </p>
             </div>
           </div>
 
@@ -206,14 +222,14 @@ export default function MenuOrderHub({
               ))}
             </div>
           ) : (
-            <div className="text-sm text-slate-600 bg-slate-50 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-sm text-amber-950 bg-amber-50 border border-amber-200 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <span>
-                Your order tray is empty. Browse <strong>Recipes</strong> or <strong>Cooking</strong> and click <strong>+ Add to Order</strong>.
+                Ordering a <strong>custom dish, private dinner, or event catering</strong>? Describe what you need below—or add ready dishes from the menu.
               </span>
               <button
                 type="button"
                 onClick={() => setActiveTab('Recipes')}
-                className="text-xs font-bold text-amber-700 hover:underline self-start sm:self-auto"
+                className="text-xs font-bold text-amber-800 hover:underline self-start sm:self-auto shrink-0"
               >
                 Browse Menu &rarr;
               </button>
@@ -243,7 +259,7 @@ export default function MenuOrderHub({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <input
                 type="text"
-                placeholder="Delivery Area / Street / Landmark *"
+                placeholder="Delivery Area / Event Venue / Landmark *"
                 value={deliveryLocation}
                 onChange={(e) => setDeliveryLocation(e.target.value)}
                 className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
@@ -251,24 +267,29 @@ export default function MenuOrderHub({
               />
               <input
                 type="email"
-                placeholder="Email Address (Optional, for receipt)"
+                placeholder="Email Address (Optional, for receipt/quote)"
                 value={customerEmail}
                 onChange={(e) => setCustomerEmail(e.target.value)}
                 className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
 
-            <input
-              type="text"
-              placeholder="Special cooking instructions or event catering notes (Optional)"
+            <textarea
+              rows={3}
+              placeholder={
+                isCustomRequest
+                  ? 'Describe your custom meal order, event date, number of guests, or preferred dishes *'
+                  : 'Special cooking instructions or extra event catering notes (Optional)'
+              }
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
+              required={isCustomRequest}
             />
 
             <div className="space-y-2">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Choose Payment Method
+                Preferred Payment Method
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <button
@@ -320,11 +341,13 @@ export default function MenuOrderHub({
 
             <button
               type="submit"
-              disabled={submitting || cartItems.length === 0}
-              className="w-full bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white font-bold py-3.5 px-6 rounded-xl text-sm transition shadow-sm"
+              disabled={submitting}
+              className="w-full bg-amber-600 hover:bg-amber-700 disabled:bg-slate-400 text-white font-bold py-3.5 px-6 rounded-xl text-sm transition shadow-sm"
             >
               {submitting
-                ? 'Sending Order to Kitchen...'
+                ? 'Sending to Kitchen...'
+                : isCustomRequest
+                ? 'Submit Custom Meal / Catering Request'
                 : `Place Meal Order (${totalUgx.toLocaleString()} UGX)`}
             </button>
           </form>
@@ -332,10 +355,15 @@ export default function MenuOrderHub({
           {orderResult && (
             <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-3">
               <p className="text-sm font-bold text-emerald-900">
-                Order #{orderResult.orderRef} Received by the Kitchen!
+                Request #{orderResult.orderRef} Received by the Kitchen!
               </p>
               <p className="text-xs text-emerald-800">
-                Items: {orderResult.summary} &bull; Total: <strong>{orderResult.totalUgx.toLocaleString()} UGX</strong>
+                {orderResult.summary}
+                {orderResult.totalUgx > 0 && (
+                  <>
+                    {' '}&bull; Total: <strong>{orderResult.totalUgx.toLocaleString()} UGX</strong>
+                  </>
+                )}
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <a
@@ -344,7 +372,7 @@ export default function MenuOrderHub({
                   rel="noopener noreferrer"
                   className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg"
                 >
-                  Send Order Confirmation on WhatsApp
+                  Send Details on WhatsApp
                 </a>
                 {orderResult.method === 'PAYPAL' && (
                   <a
@@ -353,7 +381,7 @@ export default function MenuOrderHub({
                     rel="noopener noreferrer"
                     className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
                   >
-                    Complete PayPal Payment Now
+                    Pay via PayPal
                   </a>
                 )}
               </div>

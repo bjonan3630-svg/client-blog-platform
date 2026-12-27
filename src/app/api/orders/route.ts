@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       notes,
     } = body;
 
-    if (!customer_name || !customer_phone || !delivery_location || !items_summary || Number(total_ugx) <= 0) {
+    if (!customer_name || !customer_phone || !delivery_location || !items_summary || Number(total_ugx) < 0) {
       return NextResponse.json(
         { error: 'Please fill in your name, phone number, delivery location, and at least one dish.' },
         { status: 400 }
