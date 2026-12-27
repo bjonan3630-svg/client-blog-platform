@@ -14,11 +14,13 @@ export interface Dish {
   price_ugx: number;
 }
 
-interface MenuOrderHubProps {
-  dishes: Dish[];
-  paypalHandle: string;
-  chefWhatsapp: string;
-}
+{!dbError && (
+          <MenuOrderHub
+            dishes={dishes}
+            paypalHandle={paypalHandle}
+            chefWhatsapp={chefWhatsapp}
+          />
+        )}
 
 export default function MenuOrderHub({
   dishes,
