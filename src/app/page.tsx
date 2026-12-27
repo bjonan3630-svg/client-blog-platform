@@ -32,17 +32,24 @@ export default async function HomePage() {
   return (
     <main className="min-h-screen bg-[#faf8f5] text-slate-900">
       <header className="bg-slate-950 text-white border-b-4 border-amber-500">
-        <div className="max-w-5xl mx-auto px-4 py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <span className="inline-block text-xs uppercase tracking-widest text-amber-400 font-bold bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full">
-              Private Chef &bull; Fresh Meals &bull; Event Catering
-            </span>
-            <h1 className="text-3xl sm:text-5xl font-serif font-extrabold tracking-tight">
-              Chef&apos;s Table &amp; Food Hub
-            </h1>
-            <p className="text-sm sm:text-base text-slate-300">
-              Watch behind-the-scenes cooking reels, explore today&apos;s signature dishes, and order hot delivery via MTN MoMo, Airtel Money, PayPal, or Cash on Delivery.
-            </p>
+        <div className="max-w-5xl mx-auto px-4 py-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div className="flex items-center gap-4 sm:gap-5 max-w-2xl">
+            <img
+              src="/chef-logo-512.png"
+              alt="Chef's Table & Food Hub Logo"
+              className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-white p-1.5 object-contain border-2 border-amber-500 shadow-md shrink-0"
+            />
+            <div className="space-y-1.5">
+              <span className="inline-block text-[11px] uppercase tracking-widest text-amber-400 font-bold bg-amber-500/10 border border-amber-500/30 px-2.5 py-0.5 rounded-full">
+                Private Chef &bull; Fresh Meals &bull; Event Catering
+              </span>
+              <h1 className="text-2xl sm:text-4xl font-serif font-extrabold tracking-tight">
+                Chef&apos;s Table &amp; Food Hub
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Watch behind-the-scenes cooking reels, explore today&apos;s signature dishes, and order hot delivery via MTN MoMo, Airtel Money, PayPal, or Cash on Delivery.
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

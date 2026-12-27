@@ -238,7 +238,12 @@ export default function ChefAdminPage() {
     return (
       <main className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
         <form onSubmit={handleLogin} className="w-full max-w-sm bg-white p-6 rounded-2xl shadow border border-slate-200 space-y-4">
-          <h1 className="text-xl font-bold text-slate-900">Chef Kitchen Login</h1>
+          <img
+            src="/chef-logo-192.png"
+            alt="Chef Logo"
+            className="w-16 h-16 mx-auto rounded-full bg-white p-1 object-contain border border-amber-500 shadow-sm"
+          />
+          <h1 className="text-xl font-bold text-center text-slate-900">Chef Kitchen Login</h1>
           <input
             type="password"
             placeholder="Enter chef password"
@@ -259,9 +264,16 @@ export default function ChefAdminPage() {
     <main className="min-h-screen bg-slate-50 p-4 md:p-8 text-slate-900">
       <div className="max-w-5xl mx-auto space-y-8">
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-extrabold">Chef Kitchen &amp; Orders Dashboard</h1>
-            <p className="text-xs text-slate-500">Issue CHF-INV-2027 quotations, confirm payments, and send CHF-RCPT-2027 receipts</p>
+          <div className="flex items-center gap-3.5">
+            <img
+              src="/chef-logo-192.png"
+              alt="Chef Logo"
+              className="w-12 h-12 rounded-full bg-white p-1 object-contain border border-amber-500 shadow-sm shrink-0"
+            />
+            <div>
+              <h1 className="text-2xl font-extrabold">Chef Kitchen &amp; Orders Dashboard</h1>
+              <p className="text-xs text-slate-500">Issue CHF-INV-2027 quotations, confirm payments, and send CHF-RCPT-2027 receipts</p>
+            </div>
           </div>
           <a href="/" className="text-sm font-bold text-amber-700 hover:underline">
             View Live Food Hub &rarr;

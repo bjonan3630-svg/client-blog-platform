@@ -11,8 +11,8 @@ export const metadata: Metadata = {
     title: "Chef's Hub",
   },
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: "/chef-logo-192.png",
+    apple: "/chef-logo-512.png",
   },
 };
 
