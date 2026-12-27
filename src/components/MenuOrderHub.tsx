@@ -340,11 +340,8 @@ export default function MenuOrderHub({
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <a
-<<<<<<< HEAD
                   href={`${ppBase}${paypalHandle}`}
-=======
                   href={`${waBase}${chefWhatsapp}?text=${whatsappText}`}
->>>>>>> 56811b031dc6364670e14293c5bbece4129abcf4
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg"
