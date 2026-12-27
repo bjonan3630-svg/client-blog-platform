@@ -20,22 +20,39 @@ interface MenuOrderHubProps {
   chefWhatsapp: string;
 }
 
+type OrderTrayType = 'MENU' | 'CUSTOM_MEAL' | 'CATERING';
+
 export default function MenuOrderHub({
   dishes,
   paypalHandle,
   chefWhatsapp,
 }: MenuOrderHubProps) {
   const [activeTab, setActiveTab] = useState('Recipes');
+  const [activeTray, setActiveTray] = useState<OrderTrayType>('MENU');
   const [cart, setCart] = useState<Record<number, number>>({});
+
+  // Shared customer details
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [deliveryLocation, setDeliveryLocation] = useState('');
-  const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'MOMO_CARD' | 'PAYPAL' | 'CASH_ON_DELIVERY'>('MOMO_CARD');
+
+  // Tray-specific details
+  const [menuNotes, setMenuNotes] = useState('');
+  const [customDishTitle, setCustomDishTitle] = useState('');
+  const [customPortions, setCustomPortions] = useState(2);
+  const [customDetails, setCustomDetails] = useState('');
+
+  const [eventType, setEventType] = useState('Private Dinner / Party');
+  const [eventDate, setEventDate] = useState('');
+  const [guestCount, setGuestCount] = useState(25);
+  const [cateringMenuNotes, setCateringMenuNotes] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [orderResult, setOrderResult] = useState<{
     orderRef: string;
+    trayLabel: string;
     summary: string;
     totalUgx: number;
     method: string;
@@ -51,6 +68,7 @@ export default function MenuOrderHub({
 
   function addToCart(id: number) {
     setCart((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+    setActiveTray('MENU');
     setOrderResult(null);
   }
 
@@ -74,26 +92,48 @@ export default function MenuOrderHub({
     .filter(Boolean) as { dish: Dish; qty: number }[];
 
   const totalCount = cartItems.reduce((sum, item) => sum + item.qty, 0);
-  const totalUgx = cartItems.reduce((sum, item) => sum + Number(item.dish.price_ugx || 15000) * item.qty, 0);
-  const isCustomRequest = cartItems.length === 0;
+  const menuTotalUgx = cartItems.reduce((sum, item) => sum + Number(item.dish.price_ugx || 15000) * item.qty, 0);
 
   const menuSummary = cartItems
     .map((item) => `${item.qty}x ${item.dish.title} (${(Number(item.dish.price_ugx || 15000) * item.qty).toLocaleString()} UGX)`)
     .join(', ');
 
-  const finalSummary = isCustomRequest
-    ? `Custom Meal / Catering Request: ${notes.trim()}`
-    : notes.trim()
-    ? `${menuSummary} | Notes: ${notes.trim()}`
-    : menuSummary;
-
   async function handlePlaceOrder(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg('');
 
-    if (isCustomRequest && !notes.trim()) {
-      setErrorMsg('Please describe your custom meal, event date, or guest count below—or add a dish from the menu.');
-      return;
+    let trayLabel = 'Menu Order';
+    let itemsSummary = '';
+    let totalUgx = 0;
+    let notes = '';
+
+    if (activeTray === 'MENU') {
+      if (cartItems.length === 0) {
+        setErrorMsg('Your Menu Order Tray is empty. Add at least one dish from the menu—or switch to Custom Meal Tray or Catering Order Tray.');
+        return;
+      }
+      trayLabel = 'Menu Order Tray';
+      itemsSummary = menuSummary;
+      totalUgx = menuTotalUgx;
+      notes = menuNotes;
+    } else if (activeTray === 'CUSTOM_MEAL') {
+      if (!customDishTitle.trim() || !customDetails.trim()) {
+        setErrorMsg('Please enter the custom dish name and cooking instructions.');
+        return;
+      }
+      trayLabel = 'Custom Meal Tray';
+      itemsSummary = `[Custom Meal] ${customPortions}x ${customDishTitle.trim()} — ${customDetails.trim()}`;
+      totalUgx = 0;
+      notes = customDetails.trim();
+    } else {
+      if (!eventDate || !cateringMenuNotes.trim()) {
+        setErrorMsg('Please select your event date and describe your catering menu preferences.');
+        return;
+      }
+      trayLabel = 'Catering Order Tray';
+      itemsSummary = `[Catering: ${eventType}] ${guestCount} Guests on ${eventDate} — ${cateringMenuNotes.trim()}`;
+      totalUgx = 0;
+      notes = cateringMenuNotes.trim();
     }
 
     setSubmitting(true);
@@ -105,7 +145,7 @@ export default function MenuOrderHub({
         customer_phone: customerPhone,
         customer_email: customerEmail,
         delivery_location: deliveryLocation,
-        items_summary: finalSummary,
+        items_summary: itemsSummary,
         total_ugx: totalUgx,
         payment_method: paymentMethod,
         notes,
@@ -127,18 +167,20 @@ export default function MenuOrderHub({
 
     setOrderResult({
       orderRef: data.orderRef,
-      summary: finalSummary,
+      trayLabel,
+      summary: itemsSummary,
       totalUgx,
       method: paymentMethod,
     });
-    setCart({});
+
+    if (activeTray === 'MENU') setCart({});
   }
 
   const whatsappText = orderResult
     ? encodeURIComponent(
-        `Hello Chef! I just sent request *${orderResult.orderRef}*:\n• Details: ${orderResult.summary}\n• Total: ${
+        `Hello Chef! New *${orderResult.trayLabel}* (#${orderResult.orderRef}):\n• Details: ${orderResult.summary}\n• Total: ${
           orderResult.totalUgx > 0 ? `${orderResult.totalUgx.toLocaleString()} UGX` : 'Quote Requested'
-        }\n• Preferred Payment: ${orderResult.method}\n• Name: ${customerName} (${customerPhone})\n• Location: ${deliveryLocation}`
+        }\n• Payment: ${orderResult.method}\n• Name: ${customerName} (${customerPhone})\n• Location: ${deliveryLocation}`
       )
     : '';
 
@@ -179,214 +221,402 @@ export default function MenuOrderHub({
         </div>
       </nav>
 
-      {/* Tab View 1: Direct Kitchen Order & Custom Catering Request */}
+      {/* Tab View 1: Three Order Trays */}
       {activeTab === 'Direct Kitchen Order' ? (
-        <section id="order-tray" className="bg-white border-2 border-amber-500 rounded-2xl p-6 shadow-md space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                Direct Kitchen Order &amp; Custom Catering
-              </span>
-              <h2 className="text-xl font-extrabold text-slate-900">
-                {isCustomRequest ? 'Custom Meal or Event Catering Request' : 'Your Meal Tray & Delivery Checkout'}
-              </h2>
-            </div>
-            <div className="text-right">
-              <p className="text-xs text-slate-500">Order Total</p>
-              <p className="text-2xl font-extrabold text-amber-700">
-                {totalUgx > 0 ? `${totalUgx.toLocaleString()} UGX` : 'Custom Quote'}
+        <section id="order-tray" className="space-y-6">
+          {/* Three Order Tray Selector Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTray('MENU');
+                setOrderResult(null);
+                setErrorMsg('');
+              }}
+              className={`p-5 rounded-2xl border-2 text-left transition ${
+                activeTray === 'MENU'
+                  ? 'border-amber-600 bg-white shadow-md'
+                  : 'border-slate-200 bg-white/80 hover:border-amber-400'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">Tray 1</span>
+                {totalCount > 0 && (
+                  <span className="text-xs font-bold bg-amber-600 text-white px-2.5 py-0.5 rounded-full">
+                    {totalCount} item{totalCount > 1 ? 's' : ''}
+                  </span>
+                )}
+              </div>
+              <h3 className="text-lg font-extrabold text-slate-900 mt-1">Menu Order Tray</h3>
+              <p className="text-xs text-slate-600 mt-1">
+                Order ready dishes selected from today&apos;s Recipes &amp; Cooking menu.
               </p>
-            </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTray('CUSTOM_MEAL');
+                setOrderResult(null);
+                setErrorMsg('');
+              }}
+              className={`p-5 rounded-2xl border-2 text-left transition ${
+                activeTray === 'CUSTOM_MEAL'
+                  ? 'border-amber-600 bg-white shadow-md'
+                  : 'border-slate-200 bg-white/80 hover:border-amber-400'
+              }`}
+            >
+              <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">Tray 2</span>
+              <h3 className="text-lg font-extrabold text-slate-900 mt-1">Custom Meal Tray</h3>
+              <p className="text-xs text-slate-600 mt-1">
+                Request a personalized dish, dietary prep, or family meal cooked to order.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTray('CATERING');
+                setOrderResult(null);
+                setErrorMsg('');
+              }}
+              className={`p-5 rounded-2xl border-2 text-left transition ${
+                activeTray === 'CATERING'
+                  ? 'border-amber-600 bg-white shadow-md'
+                  : 'border-slate-200 bg-white/80 hover:border-amber-400'
+              }`}
+            >
+              <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">Tray 3</span>
+              <h3 className="text-lg font-extrabold text-slate-900 mt-1">Catering Order Tray</h3>
+              <p className="text-xs text-slate-600 mt-1">
+                Book the chef for private dinners, birthdays, weddings, or office events.
+              </p>
+            </button>
           </div>
 
-          {cartItems.length > 0 ? (
-            <div className="bg-slate-50 rounded-xl p-4 space-y-2">
-              {cartItems.map(({ dish, qty }) => (
-                <div key={dish.id} className="flex items-center justify-between text-sm">
-                  <span className="font-medium text-slate-800">
-                    {qty} &times; {dish.title}
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <span className="font-semibold text-slate-900">
-                      {(qty * (Number(dish.price_ugx) || 15000)).toLocaleString()} UGX
+          {/* Active Tray Checkout Box */}
+          <div className="bg-white border-2 border-amber-500 rounded-2xl p-6 shadow-md space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                  {activeTray === 'MENU'
+                    ? 'Tray 1 • Ready Menu Checkout'
+                    : activeTray === 'CUSTOM_MEAL'
+                    ? 'Tray 2 • Personalized Dish Request'
+                    : 'Tray 3 • Event & Group Catering'}
+                </span>
+                <h2 className="text-xl font-extrabold text-slate-900">
+                  {activeTray === 'MENU'
+                    ? 'Menu Order Tray'
+                    : activeTray === 'CUSTOM_MEAL'
+                    ? 'Custom Meal Tray'
+                    : 'Catering Order Tray'}
+                </h2>
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-slate-500">Estimated Total</p>
+                <p className="text-2xl font-extrabold text-amber-700">
+                  {activeTray === 'MENU' ? `${menuTotalUgx.toLocaleString()} UGX` : 'Chef Quote'}
+                </p>
+              </div>
+            </div>
+
+            {/* Tray 1 Specific Fields */}
+            {activeTray === 'MENU' && (
+              <>
+                {cartItems.length > 0 ? (
+                  <div className="bg-slate-50 rounded-xl p-4 space-y-2">
+                    {cartItems.map(({ dish, qty }) => (
+                      <div key={dish.id} className="flex items-center justify-between text-sm">
+                        <span className="font-medium text-slate-800">
+                          {qty} &times; {dish.title}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="font-semibold text-slate-900">
+                            {(qty * (Number(dish.price_ugx) || 15000)).toLocaleString()} UGX
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateQty(dish.id, -qty)}
+                            className="text-xs text-red-600 hover:underline"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm text-slate-600 bg-slate-50 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <span>
+                      Your Menu Order Tray is empty. Browse <strong>Recipes</strong> or <strong>Cooking</strong> to add dishes—or pick <strong>Custom Meal Tray</strong> above.
                     </span>
                     <button
                       type="button"
-                      onClick={() => updateQty(dish.id, -qty)}
-                      className="text-xs text-red-600 hover:underline"
+                      onClick={() => setActiveTab('Recipes')}
+                      className="text-xs font-bold text-amber-700 hover:underline self-start sm:self-auto shrink-0"
                     >
-                      Remove
+                      Browse Menu &rarr;
                     </button>
                   </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-sm text-amber-950 bg-amber-50 border border-amber-200 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span>
-                Ordering a <strong>custom dish, private dinner, or event catering</strong>? Describe what you need below—or add ready dishes from the menu.
-              </span>
-              <button
-                type="button"
-                onClick={() => setActiveTab('Recipes')}
-                className="text-xs font-bold text-amber-800 hover:underline self-start sm:self-auto shrink-0"
-              >
-                Browse Menu &rarr;
-              </button>
-            </div>
-          )}
+                )}
 
-          <form onSubmit={handlePlaceOrder} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <input
-                type="text"
-                placeholder="Your Full Name *"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
-                required
-              />
-              <input
-                type="tel"
-                placeholder="Phone / WhatsApp Number (e.g. 0772...) *"
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <input
-                type="text"
-                placeholder="Delivery Area / Event Venue / Landmark *"
-                value={deliveryLocation}
-                onChange={(e) => setDeliveryLocation(e.target.value)}
-                className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
-                required
-              />
-              <input
-                type="email"
-                placeholder="Email Address (Optional, for receipt/quote)"
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
-                className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <textarea
-              rows={3}
-              placeholder={
-                isCustomRequest
-                  ? 'Describe your custom meal order, event date, number of guests, or preferred dishes *'
-                  : 'Special cooking instructions or extra event catering notes (Optional)'
-              }
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
-              required={isCustomRequest}
-            />
-
-            <div className="space-y-2">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                Preferred Payment Method
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('MOMO_CARD')}
-                  className={`p-3 rounded-xl border text-left text-xs font-semibold transition ${
-                    paymentMethod === 'MOMO_CARD'
-                      ? 'border-amber-600 bg-amber-50 text-amber-950'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
-                >
-                  MTN MoMo / Airtel / Card
-                  <span className="block font-normal text-slate-500 mt-0.5">Instant mobile prompt</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('PAYPAL')}
-                  className={`p-3 rounded-xl border text-left text-xs font-semibold transition ${
-                    paymentMethod === 'PAYPAL'
-                      ? 'border-[#0070ba] bg-blue-50 text-blue-950'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
-                >
-                  PayPal
-                  <span className="block font-normal text-slate-500 mt-0.5">International &amp; diaspora orders</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('CASH_ON_DELIVERY')}
-                  className={`p-3 rounded-xl border text-left text-xs font-semibold transition ${
-                    paymentMethod === 'CASH_ON_DELIVERY'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
-                      : 'border-slate-200 text-slate-700'
-                  }`}
-                >
-                  Pay on Delivery
-                  <span className="block font-normal text-slate-500 mt-0.5">Cash or MoMo upon arrival</span>
-                </button>
-              </div>
-            </div>
-
-            {errorMsg && (
-              <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 p-3 rounded-xl">
-                {errorMsg}
-              </p>
+                <input
+                  type="text"
+                  placeholder="Spice level, allergy note, or delivery instructions (Optional)"
+                  value={menuNotes}
+                  onChange={(e) => setMenuNotes(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
+                />
+              </>
             )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full bg-amber-600 hover:bg-amber-700 disabled:bg-slate-400 text-white font-bold py-3.5 px-6 rounded-xl text-sm transition shadow-sm"
-            >
-              {submitting
-                ? 'Sending to Kitchen...'
-                : isCustomRequest
-                ? 'Submit Custom Meal / Catering Request'
-                : `Place Meal Order (${totalUgx.toLocaleString()} UGX)`}
-            </button>
-          </form>
+            {/* Tray 2 Specific Fields */}
+            {activeTray === 'CUSTOM_MEAL' && (
+              <div className="space-y-4 bg-amber-50/50 border border-amber-200 rounded-xl p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                      Desired Dish or Meal Name *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Whole Roasted Goat Leg with Pilau & Greens"
+                      value={customDishTitle}
+                      onChange={(e) => setCustomDishTitle(e.target.value)}
+                      className="w-full border border-slate-300 bg-white rounded-xl px-3.5 py-2.5 text-sm"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                      Number of Plates / Portions *
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={customPortions}
+                      onChange={(e) => setCustomPortions(Number(e.target.value))}
+                      className="w-full border border-slate-300 bg-white rounded-xl px-3.5 py-2.5 text-sm"
+                      required
+                    />
+                  </div>
+                </div>
 
-          {orderResult && (
-            <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-3">
-              <p className="text-sm font-bold text-emerald-900">
-                Request #{orderResult.orderRef} Received by the Kitchen!
-              </p>
-              <p className="text-xs text-emerald-800">
-                {orderResult.summary}
-                {orderResult.totalUgx > 0 && (
-                  <>
-                    {' '}&bull; Total: <strong>{orderResult.totalUgx.toLocaleString()} UGX</strong>
-                  </>
-                )}
-              </p>
-              <div className="flex flex-wrap gap-3 pt-1">
-                <a
-                  href={`${waBase}${chefWhatsapp}?text=${whatsappText}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg"
-                >
-                  Send Details on WhatsApp
-                </a>
-                {orderResult.method === 'PAYPAL' && (
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                    Ingredients, Sides, Spice Level &amp; Preferred Delivery Time *
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Tell the chef exactly how you want your meal prepared and when you need it..."
+                    value={customDetails}
+                    onChange={(e) => setCustomDetails(e.target.value)}
+                    className="w-full border border-slate-300 bg-white rounded-xl px-3.5 py-2.5 text-sm"
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Tray 3 Specific Fields */}
+            {activeTray === 'CATERING' && (
+              <div className="space-y-4 bg-amber-50/50 border border-amber-200 rounded-xl p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Event Type *</label>
+                    <select
+                      value={eventType}
+                      onChange={(e) => setEventType(e.target.value)}
+                      className="w-full border border-slate-300 bg-white rounded-xl px-3.5 py-2.5 text-sm"
+                    >
+                      <option value="Private Dinner / Party">Private Dinner / Party</option>
+                      <option value="Corporate / Office Lunch">Corporate / Office Lunch</option>
+                      <option value="Birthday / Anniversary">Birthday / Anniversary</option>
+                      <option value="Introduction / Wedding">Introduction / Wedding</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Event Date *</label>
+                    <input
+                      type="date"
+                      value={eventDate}
+                      onChange={(e) => setEventDate(e.target.value)}
+                      className="w-full border border-slate-300 bg-white rounded-xl px-3.5 py-2.5 text-sm"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Estimated Guests *</label>
+                    <input
+                      type="number"
+                      min={5}
+                      value={guestCount}
+                      onChange={(e) => setGuestCount(Number(e.target.value))}
+                      className="w-full border border-slate-300 bg-white rounded-xl px-3.5 py-2.5 text-sm"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                    Catering Menu Courses, Drinks &amp; Setup Needs *
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="List desired starters, mains, platters, drinks, or chafing dish setup..."
+                    value={cateringMenuNotes}
+                    onChange={(e) => setCateringMenuNotes(e.target.value)}
+                    className="w-full border border-slate-300 bg-white rounded-xl px-3.5 py-2.5 text-sm"
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Shared Customer & Payment Form */}
+            <form onSubmit={handlePlaceOrder} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <input
+                  type="text"
+                  placeholder="Your Full Name *"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
+                  required
+                />
+                <input
+                  type="tel"
+                  placeholder="Phone / WhatsApp Number (e.g. 0772...) *"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <input
+                  type="text"
+                  placeholder="Delivery Area / Event Venue / Landmark *"
+                  value={deliveryLocation}
+                  onChange={(e) => setDeliveryLocation(e.target.value)}
+                  className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
+                  required
+                />
+                <input
+                  type="email"
+                  placeholder="Email Address (Optional, for receipt/quote)"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  className="border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Preferred Payment Method
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('MOMO_CARD')}
+                    className={`p-3 rounded-xl border text-left text-xs font-semibold transition ${
+                      paymentMethod === 'MOMO_CARD'
+                        ? 'border-amber-600 bg-amber-50 text-amber-950'
+                        : 'border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    MTN MoMo / Airtel / Card
+                    <span className="block font-normal text-slate-500 mt-0.5">Instant mobile prompt</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('PAYPAL')}
+                    className={`p-3 rounded-xl border text-left text-xs font-semibold transition ${
+                      paymentMethod === 'PAYPAL'
+                        ? 'border-[#0070ba] bg-blue-50 text-blue-950'
+                        : 'border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    PayPal
+                    <span className="block font-normal text-slate-500 mt-0.5">International &amp; diaspora orders</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('CASH_ON_DELIVERY')}
+                    className={`p-3 rounded-xl border text-left text-xs font-semibold transition ${
+                      paymentMethod === 'CASH_ON_DELIVERY'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-950'
+                        : 'border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    Pay on Delivery
+                    <span className="block font-normal text-slate-500 mt-0.5">Cash or MoMo upon arrival</span>
+                  </button>
+                </div>
+              </div>
+
+              {errorMsg && (
+                <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 p-3 rounded-xl">
+                  {errorMsg}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full bg-amber-600 hover:bg-amber-700 disabled:bg-slate-400 text-white font-bold py-3.5 px-6 rounded-xl text-sm transition shadow-sm"
+              >
+                {submitting
+                  ? 'Sending to Kitchen...'
+                  : activeTray === 'MENU'
+                  ? `Submit Menu Order (${menuTotalUgx.toLocaleString()} UGX)`
+                  : activeTray === 'CUSTOM_MEAL'
+                  ? 'Submit Custom Meal Request'
+                  : 'Request Event Catering Quote'}
+              </button>
+            </form>
+
+            {orderResult && (
+              <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-3">
+                <p className="text-sm font-bold text-emerald-900">
+                  {orderResult.trayLabel} #{orderResult.orderRef} Received by the Kitchen!
+                </p>
+                <p className="text-xs text-emerald-800">
+                  {orderResult.summary}
+                  {orderResult.totalUgx > 0 && (
+                    <>
+                      {' '}&bull; Total: <strong>{orderResult.totalUgx.toLocaleString()} UGX</strong>
+                    </>
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-3 pt-1">
                   <a
-                    href={`${ppBase}${paypalHandle}`}
+                    href={`${waBase}${chefWhatsapp}?text=${whatsappText}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg"
                   >
-                    Pay via PayPal
+                    Confirm via WhatsApp
                   </a>
-                )}
+                  {orderResult.method === 'PAYPAL' && (
+                    <a
+                      href={`${ppBase}${paypalHandle}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
+                    >
+                      Pay via PayPal
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </section>
       ) : (
         /* Tab View 2: Recipes, Cooking, Culture, or Videos Grid */
@@ -457,7 +687,7 @@ export default function MenuOrderHub({
                             onClick={() => addToCart(dish.id)}
                             className="w-full bg-slate-900 hover:bg-amber-600 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition"
                           >
-                            + Add to Order
+                            + Add to Menu Tray
                           </button>
                         ) : (
                           <div className="flex items-center justify-between bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5">
@@ -470,10 +700,13 @@ export default function MenuOrderHub({
                             </button>
                             <button
                               type="button"
-                              onClick={() => setActiveTab('Direct Kitchen Order')}
+                              onClick={() => {
+                                setActiveTray('MENU');
+                                setActiveTab('Direct Kitchen Order');
+                              }}
                               className="text-xs font-bold text-amber-900 underline"
                             >
-                              {qtyInCart} in tray &rarr; Checkout
+                              {qtyInCart} in Menu Tray &rarr; Checkout
                             </button>
                             <button
                               type="button"
