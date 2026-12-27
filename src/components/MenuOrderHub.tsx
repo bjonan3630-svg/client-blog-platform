@@ -10,6 +10,7 @@ export interface Dish {
   content: string;
   category: string;
   cover_image_url: string | null;
+  video_url?: string | null;
   price_ugx: number;
 }
 
@@ -41,11 +42,24 @@ export default function MenuOrderHub({
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const categories = ['All', ...Array.from(new Set(dishes.map((d) => d.category || 'Signature Mains')))];
+  const navCategories = ['Recipes', 'Cooking', 'Culture', 'Videos'];
+
   const filteredDishes =
     selectedCategory === 'All'
       ? dishes
-      : dishes.filter((d) => (d.category || 'Signature Mains') === selectedCategory);
+      : selectedCategory === 'Videos'
+      ? dishes.filter((d) => d.video_url && d.video_url.trim().length > 0)
+      : dishes.filter((d) => (d.category || '').toLowerCase() === selectedCategory.toLowerCase());
+
+  function handleNavClick(tab: string) {
+    setSelectedCategory(tab);
+    if (tab === 'Videos') {
+      const videoEl = document.getElementById('kitchen-videos');
+      if (videoEl) {
+        videoEl.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  }
 
   function addToCart(id: number) {
     setCart((prev) => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
@@ -134,100 +148,127 @@ export default function MenuOrderHub({
   const ppBase = 'https://www.paypal.' + 'com/paypalme/';
 
   return (
-    <div className="space-y-10">
-      {/* Category Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2">
-        {categories.map((cat) => (
+    <div className="space-y-8">
+      {/* Bon Appetit Style Black Navigation Bar */}
+      <nav className="bg-black text-white rounded-xl px-4 py-3.5 shadow-sm overflow-x-auto">
+        <div className="flex items-center justify-center gap-6 sm:gap-10 min-w-max">
           <button
-            key={cat}
             type="button"
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wide transition ${
-              selectedCategory === cat
-                ? 'bg-amber-600 text-white shadow-sm'
-                : 'bg-white text-slate-700 border border-slate-200 hover:border-amber-500'
+            onClick={() => setSelectedCategory('All')}
+            className={`text-xs sm:text-sm font-extrabold uppercase tracking-[0.2em] transition ${
+              selectedCategory === 'All' ? 'text-amber-400 underline underline-offset-8' : 'text-white hover:text-amber-300'
             }`}
           >
-            {cat}
+            ALL
           </button>
-        ))}
-      </div>
 
-      {/* Menu Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {filteredDishes.map((dish) => {
-          const price = Number(dish.price_ugx) || 15000;
-          const qtyInCart = cart[dish.id] || 0;
-
-          return (
-            <article
-              key={dish.id}
-              className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
+          {navCategories.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => handleNavClick(item)}
+              className={`text-xs sm:text-sm font-extrabold uppercase tracking-[0.2em] transition ${
+                selectedCategory === item
+                  ? 'text-amber-400 underline underline-offset-8'
+                  : 'text-white hover:text-amber-300'
+              }`}
             >
-              {dish.cover_image_url ? (
-                <img
-                  src={dish.cover_image_url}
-                  alt={dish.title}
-                  className="w-full h-48 object-cover"
-                />
-              ) : (
-                <div className="w-full h-36 bg-gradient-to-r from-slate-800 to-amber-900 flex items-center justify-center text-amber-200 text-xs font-bold uppercase tracking-widest">
-                  Freshly Prepared &bull; {dish.category}
-                </div>
-              )}
+              {item.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </nav>
 
-              <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                      {dish.category}
-                    </span>
-                    <span className="text-sm font-extrabold text-slate-900 bg-amber-100 px-3 py-1 rounded-full">
-                      {price.toLocaleString()} UGX
-                    </span>
+      {/* Menu & Stories Grid */}
+      {filteredDishes.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2">
+          <p className="text-sm font-semibold text-slate-700">
+            No items posted under <strong>{selectedCategory}</strong> yet.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSelectedCategory('All')}
+            className="text-xs font-bold text-amber-700 hover:underline"
+          >
+            Show All Dishes &amp; Stories &rarr;
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {filteredDishes.map((dish) => {
+            const price = Number(dish.price_ugx) || 15000;
+            const qtyInCart = cart[dish.id] || 0;
+
+            return (
+              <article
+                key={dish.id}
+                className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
+              >
+                {dish.cover_image_url ? (
+                  <img
+                    src={dish.cover_image_url}
+                    alt={dish.title}
+                    className="w-full h-52 object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-36 bg-gradient-to-r from-slate-900 to-amber-900 flex items-center justify-center text-amber-200 text-xs font-bold uppercase tracking-widest">
+                    {dish.category}
                   </div>
-                  <h3 className="text-lg font-bold mt-2 text-slate-900">{dish.title}</h3>
-                  <p className="text-sm text-slate-600 mt-1.5 line-clamp-3">
-                    {dish.excerpt || dish.content}
-                  </p>
-                </div>
+                )}
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  {qtyInCart === 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => addToCart(dish.id)}
-                      className="w-full bg-slate-900 hover:bg-amber-600 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition"
-                    >
-                      + Add to Order
-                    </button>
-                  ) : (
-                    <div className="w-full flex items-center justify-between bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5">
-                      <button
-                        type="button"
-                        onClick={() => updateQty(dish.id, -1)}
-                        className="w-8 h-8 rounded-lg bg-white border border-slate-300 font-bold text-slate-800"
-                      >
-                        -
-                      </button>
-                      <span className="text-sm font-bold text-slate-900">
-                        {qtyInCart} in tray ({(qtyInCart * price).toLocaleString()} UGX)
+                <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
+                        {dish.category}
                       </span>
+                      <span className="text-sm font-extrabold text-slate-900 bg-amber-100 px-3 py-1 rounded-full">
+                        {price.toLocaleString()} UGX
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-bold mt-2 text-slate-900">{dish.title}</h3>
+                    <p className="text-sm text-slate-600 mt-1.5 line-clamp-3">
+                      {dish.excerpt || dish.content}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    {qtyInCart === 0 ? (
                       <button
                         type="button"
-                        onClick={() => updateQty(dish.id, 1)}
-                        className="w-8 h-8 rounded-lg bg-amber-600 text-white font-bold"
+                        onClick={() => addToCart(dish.id)}
+                        className="w-full bg-slate-900 hover:bg-amber-600 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition"
                       >
-                        +
+                        + Add to Order
                       </button>
-                    </div>
-                  )}
+                    ) : (
+                      <div className="w-full flex items-center justify-between bg-amber-50 border border-amber-300 rounded-xl px-3 py-1.5">
+                        <button
+                          type="button"
+                          onClick={() => updateQty(dish.id, -1)}
+                          className="w-8 h-8 rounded-lg bg-white border border-slate-300 font-bold text-slate-800"
+                        >
+                          -
+                        </button>
+                        <span className="text-sm font-bold text-slate-900">
+                          {qtyInCart} in tray ({(qtyInCart * price).toLocaleString()} UGX)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateQty(dish.id, 1)}
+                          className="w-8 h-8 rounded-lg bg-amber-600 text-white font-bold"
+                        >
+                          +
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       {/* Live Order Tray & Checkout */}
       <section id="order-tray" className="bg-white border-2 border-amber-500 rounded-2xl p-6 shadow-md space-y-6">

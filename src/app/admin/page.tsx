@@ -276,16 +276,15 @@ export default function ChefAdminPage() {
             <div>
               <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Menu Category</label>
               <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white"
-              >
-                <option value="Signature Mains">Signature Mains</option>
-                <option value="Grills & Muchomo">Grills &amp; Muchomo</option>
-                <option value="Local Classics">Local Classics</option>
-                <option value="Party & Catering Platters">Party &amp; Catering Platters</option>
-                <option value="Sides & Fresh Juices">Sides &amp; Fresh Juices</option>
-              </select>
+                 value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white"
+>
+                   <option value="Recipes">Recipes</option>
+                   <option value="Cooking">Cooking</option>
+                   <option value="Culture">Culture</option>
+                   <option value="Videos">Videos</option>
+             </select> 
             </div>
 
             <div>

@@ -71,7 +71,7 @@ export default async function HomePage() {
 
         {/* Bon Appetit Style "What to Watch" Kitchen Reels Strip */}
         {videoDishes.length > 0 && (
-          <section className="space-y-4">
+          <section id="kitchen-videos" className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 pb-2">
               <h2 className="text-xl font-serif font-extrabold uppercase tracking-wide text-slate-900">
                 What to Watch &bull; In the Kitchen
