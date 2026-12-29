@@ -408,115 +408,117 @@ export default function MenuOrderHub({
             </div>
 
             {trackedOrder && (
-              <div className="bg-slate-800 border border-slate-700 rounded-xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-extrabold text-sm text-white">
-                      {trackedOrder.invoice_no || `#${trackedOrder.order_ref}`}
+            <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-extrabold text-sm text-white">
+                    {trackedOrder.invoice_no || `#${trackedOrder.order_ref}`}
+                  </span>
+                  {trackedOrder.receipt_no && (
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                      Receipt: {trackedOrder.receipt_no}
                     </span>
-                    {trackedOrder.receipt_no && (
-                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                        Receipt: {trackedOrder.receipt_no}
-                      </span>
-                    )}
-                    <span
-                      className={`text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${
-                        trackedOrder.status === 'cancelled_by_client'
-                          ? 'bg-red-500/20 text-red-300 border-red-500/40'
-                          : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                      }`}
-                    >
-                      {trackedOrder.status === 'awaiting_quote'
-                        ? 'Wait for Quotation'
-                        : trackedOrder.status === 'quoted'
-                        ? 'Quotation Ready — Pay Now'
-                        : trackedOrder.status === 'cancelled_by_client'
-                        ? 'Cancelled by Client'
-                        : trackedOrder.status.replace('_', ' ')}
-                    </span>
-                  </div>
-                  <span className="text-base font-extrabold text-amber-400">
-                    {trackedOrder.status === 'cancelled_by_client'
-                      ? 'Cancelled'
-                      : Number(trackedOrder.total_ugx) > 0
-                      ? `${Number(trackedOrder.total_ugx).toLocaleString()} UGX`
-                      : 'Wait for Quotation'}
+                  )}
+                  <span
+                    className={`text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${
+                      trackedOrder.status === 'cancelled_by_client'
+                        ? 'bg-red-500/20 text-red-300 border-red-500/40'
+                        : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                    }`}
+                  >
+                    {trackedOrder.status === 'awaiting_quote'
+                      ? 'Wait for Quotation'
+                      : trackedOrder.status === 'quoted'
+                      ? 'Quotation Ready — Pay Now'
+                      : trackedOrder.status === 'cancelled_by_client'
+                      ? 'Cancelled by Client'
+                      : trackedOrder.status.replace('_', ' ')}
                   </span>
                 </div>
+                <span className="text-base font-extrabold text-amber-400">
+                  {trackedOrder.status === 'cancelled_by_client'
+                    ? 'Cancelled'
+                    : Number(trackedOrder.total_ugx) > 0
+                    ? `${Number(trackedOrder.total_ugx).toLocaleString()} UGX`
+                    : 'Wait for Quotation'}
+                </span>
+              </div>
 
-                <p className="text-xs text-slate-300">{trackedOrder.items_summary}</p>
+              <p className="text-xs text-slate-300">{trackedOrder.items_summary}</p>
 
-                {trackedOrder.status === 'awaiting_quote' && (
-                  <p className="text-xs text-amber-200 bg-amber-950/60 border border-amber-700/50 rounded-lg p-3">
-                    <strong>Wait for Quotation:</strong> The chef is reviewing your request and will issue your official quotation shortly. Payment options will unlock here as soon as the quote is entered.
-                  </p>
-                )}
+              {trackedOrder.status === 'awaiting_quote' && (
+                <p className="text-xs text-amber-200 bg-amber-950/60 border border-amber-700/50 rounded-lg p-3">
+                  <strong>Wait for Quotation:</strong> The chef is reviewing your request and will send your quotation on WhatsApp shortly.
+                </p>
+              )}
 
-                {trackedOrder.status === 'cancelled_by_client' && (
-                  <div className="bg-red-950/60 border border-red-800/60 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <span className="text-xs text-red-200">
-                      You cancelled this order. Need a smaller package or revised menu? Let the chef know on WhatsApp.
-                    </span>
-                    <a
-                      href={`${waBase}${chefWhatsapp}?text=${cancelWhatsappText}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg shrink-0"
-                    >
-                      Notify Chef on WhatsApp
-                    </a>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  {Number(trackedOrder.total_ugx) > 0 &&
-                    trackedOrder.status !== 'paid' &&
-                    trackedOrder.status !== 'preparing' &&
-                    trackedOrder.status !== 'delivered' &&
-                    trackedOrder.status !== 'cancelled_by_client' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={handlePayQuotedOrder}
-                          disabled={payingQuote}
-                          className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg"
-                        >
-                          {payingQuote
-                            ? 'Opening Payment...'
-                            : `Pay ${Number(trackedOrder.total_ugx).toLocaleString()} UGX (MTN MoMo / Airtel / Card)`}
-                        </button>
-                        <a
-                          href={`${ppBase}${paypalHandle}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
-                        >
-                          Pay via PayPal
-                        </a>
-                      </>
-                    )}
-
-                  {canClientCancel && (
-                    <button
-                      type="button"
-                      onClick={handleCancelOrder}
-                      disabled={cancellingQuote}
-                      className="bg-red-600/20 hover:bg-red-600/40 border border-red-500/50 text-red-200 text-xs font-bold px-4 py-2.5 rounded-lg"
-                    >
-                      {cancellingQuote ? 'Cancelling...' : 'Decline Quote / Cancel Order'}
-                    </button>
-                  )}
+              {trackedOrder.status === 'cancelled_by_client' && (
+                <div className="bg-red-950/60 border border-red-800/60 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <span className="text-xs text-red-200">
+                    You cancelled this order. Need a revised menu? Let the chef know on WhatsApp.
+                  </span>
+                  <a
+                    href={`${waBase}${chefWhatsapp}?text=${cancelWhatsappText}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg shrink-0"
+                  >
+                    Notify Chef on WhatsApp
+                  </a>
                 </div>
+              )}
 
-                {(trackedOrder.status === 'paid' ||
-                  trackedOrder.status === 'preparing' ||
-                  trackedOrder.status === 'delivered') && (
-                  <p className="text-xs font-bold text-emerald-400">
-                    &#10003; Payment Confirmed! Official Receipt: {trackedOrder.receipt_no || 'Issued'}.
-                  </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {Number(trackedOrder.total_ugx) > 0 &&
+                  trackedOrder.status !== 'paid' &&
+                  trackedOrder.status !== 'preparing' &&
+                  trackedOrder.status !== 'delivered' &&
+                  trackedOrder.status !== 'cancelled_by_client' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handlePayQuotedOrder}
+                        disabled={payingQuote}
+                        className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg"
+                      >
+                        {payingQuote
+                          ? 'Opening Payment...'
+                          : `Pay ${Number(trackedOrder.total_ugx).toLocaleString()} UGX (MTN MoMo / Airtel / Card)`}
+                      </button>
+                      <a
+                        href={`${ppBase}${paypalHandle}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
+                      >
+                        Pay via PayPal
+                      </a>
+                    </>
+                  )}
+
+                {canClientCancel && (
+                  <button
+                    type="button"
+                    onClick={handleCancelOrder}
+                    disabled={cancellingQuote}
+                    className="bg-red-600/20 hover:bg-red-600/40 border border-red-500/50 text-red-200 text-xs font-bold px-4 py-2.5 rounded-lg"
+                  >
+                    {cancellingQuote ? 'Cancelling...' : 'Decline Quote / Cancel Order'}
+                  </button>
                 )}
               </div>
-            )}
+
+              {(trackedOrder.status === 'paid' ||
+                trackedOrder.status === 'preparing' ||
+                trackedOrder.status === 'delivered') && (
+                <p className="text-xs font-bold text-emerald-400">
+                  &#10003; Payment Confirmed! Official Receipt: {trackedOrder.receipt_no || 'Issued'}.
+                </p>
+              )}
+
+              {trackerMsg && <p className="text-xs text-amber-300">{trackerMsg}</p>}
+            </div>
+          )}
 
             {trackerMsg && <p className="text-xs text-amber-300">{trackerMsg}</p>}
           </div>

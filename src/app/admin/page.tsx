@@ -60,6 +60,7 @@ export default function ChefAdminPage() {
   const [priceEdits, setPriceEdits] = useState<Record<number, string>>({});
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [quoteInputs, setQuoteInputs] = useState<Record<number, string>>({});
+  const [orderSearch, setOrderSearch] = useState('');
 
   async function loadDashboardData() {
     const [postsRes, ordersRes] = await Promise.all([
@@ -306,7 +307,6 @@ export default function ChefAdminPage() {
         </form>
       </main>
     );
-  }
   return (
     <main className="min-h-screen bg-slate-50 p-4 md:p-8 text-slate-900">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -328,22 +328,39 @@ export default function ChefAdminPage() {
         </div>
 
         <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold">Incoming Orders &amp; Quote Requests ({orders.length})</h2>
-            <button
-              type="button"
-              onClick={loadDashboardData}
-              className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg"
-            >
-              Refresh
-            </button>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold">Order &amp; Quotation Tracker ({orders.length})</h2>
+              <p className="text-xs text-slate-500">Search by Invoice No (CHF-INV-...), Receipt No, Customer Name, or Phone</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                placeholder="Search CHF-INV-2027-001 or name..."
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                className="border border-slate-300 rounded-xl px-3 py-1.5 text-xs w-56"
+              />
+              <button
+                type="button"
+                onClick={loadDashboardData}
+                className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg"
+              >
+                Refresh
+              </button>
+            </div>
           </div>
-
-          {orders.length === 0 ? (
-            <p className="text-sm text-slate-500">No orders yet. Place a test order or custom request on the home page!</p>
           ) : (
             <div className="divide-y divide-slate-200">
-              {orders.map((order) => (
+              {orders
+              .filter((o) => {
+                const q = orderSearch.trim().toLowerCase();
+                if (!q) return true;
+                return `${o.invoice_no || ''} ${o.receipt_no || ''} ${o.order_ref} ${o.customer_name} ${o.customer_phone} ${o.items_summary}`
+                  .toLowerCase()
+                  .includes(q);
+              })
+              .map((order) => (
                 <div key={order.id} className="py-5 flex flex-col gap-4">
                   <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                     <div className="space-y-1.5">
