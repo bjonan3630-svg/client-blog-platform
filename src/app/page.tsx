@@ -44,7 +44,7 @@ export default async function HomePage() {
                 Private Chef &bull; Fresh Meals &bull; Event Catering
               </span>
               <h1 className="text-2xl sm:text-4xl font-serif font-extrabold tracking-tight">
-                Chef&apos;s Table &amp; Food Hub
+                Chef&apos;s Table &amp; Food Hub-
               </h1>
             </div>
           </div>
