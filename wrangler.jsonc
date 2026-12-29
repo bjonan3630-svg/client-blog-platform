@@ -12,6 +12,7 @@
     "run_worker_first": false
   },
   "vars": {
-    "CHEF_WHATSAPP": "2567XXXXXXXX"
+    "CHEF_WHATSAPP": "256780319382",
+    "PAYPAL_ME_HANDLE": "ClientPayPalHandle"
   }
 }
