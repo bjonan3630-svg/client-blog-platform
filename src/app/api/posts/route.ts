@@ -26,9 +26,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const cookieStore = await cookies();
-  const session = cookieStore.get('admin_session');
-
-  if (session?.value !== 'authenticated') {
+  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -81,5 +79,60 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, post: result[0] });
   } catch {
     return NextResponse.json({ error: 'Failed to save dish' }, { status: 500 });
+  }
+}
+
+// Chef updates dish price or toggles Sold Out / Live status
+export async function PATCH(req: Request) {
+  const cookieStore = await cookies();
+  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const { id, price_ugx, published } = await req.json();
+    if (!id) {
+      return NextResponse.json({ error: 'Dish ID is required' }, { status: 400 });
+    }
+
+    if (price_ugx !== undefined && published !== undefined) {
+      await sql`
+        UPDATE posts
+        SET price_ugx = ${Number(price_ugx)}, published = ${Boolean(published)}
+        WHERE id = ${Number(id)}
+      `;
+    } else if (price_ugx !== undefined) {
+      await sql`
+        UPDATE posts SET price_ugx = ${Number(price_ugx)} WHERE id = ${Number(id)}
+      `;
+    } else if (published !== undefined) {
+      await sql`
+        UPDATE posts SET published = ${Boolean(published)} WHERE id = ${Number(id)}
+      `;
+    }
+
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: 'Failed to update dish' }, { status: 500 });
+  }
+}
+
+// Chef deletes a dish from the menu
+export async function DELETE(req: Request) {
+  const cookieStore = await cookies();
+  if (cookieStore.get('admin_session')?.value !== 'authenticated') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  try {
+    const { id } = await req.json();
+    if (!id) {
+      return NextResponse.json({ error: 'Dish ID is required' }, { status: 400 });
+    }
+
+    await sql`DELETE FROM posts WHERE id = ${Number(id)}`;
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: 'Failed to delete dish' }, { status: 500 });
   }
 }

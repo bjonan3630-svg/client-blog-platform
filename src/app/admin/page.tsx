@@ -57,6 +57,7 @@ export default function ChefAdminPage() {
   const [message, setMessage] = useState('');
 
   const [dishes, setDishes] = useState<DishItem[]>([]);
+  const [priceEdits, setPriceEdits] = useState<Record<number, string>>({});
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [quoteInputs, setQuoteInputs] = useState<Record<number, string>>({});
 
@@ -68,7 +69,13 @@ export default function ChefAdminPage() {
 
     if (postsRes.ok) {
       const pData = await postsRes.json();
-      setDishes(pData.posts || []);
+      const loadedDishes: DishItem[] = pData.posts || [];
+      setDishes(loadedDishes);
+      const initialPrices: Record<number, string> = {};
+      loadedDishes.forEach((d) => {
+        initialPrices[d.id] = String(d.price_ugx || 15000);
+      });
+      setPriceEdits((prev) => ({ ...initialPrices, ...prev }));
     }
     if (ordersRes.ok) {
       const oData = await ordersRes.json();
@@ -168,6 +175,46 @@ export default function ChefAdminPage() {
     } else {
       const err = await res.json();
       setMessage(err.error || 'Error saving dish');
+    }
+  }
+
+  async function handleUpdateDishPrice(dishId: number) {
+    const newPrice = Number(priceEdits[dishId] || 0);
+    if (newPrice <= 0) return;
+
+    const res = await fetch('/api/posts', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: dishId, price_ugx: newPrice }),
+    });
+    if (res.ok) {
+      await loadDashboardData();
+    }
+  }
+
+  async function handleToggleDishPublished(dish: DishItem) {
+    const res = await fetch('/api/posts', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: dish.id, published: !dish.published }),
+    });
+    if (res.ok) {
+      await loadDashboardData();
+    }
+  }
+
+  async function handleDeleteDish(dish: DishItem) {
+    if (typeof window !== 'undefined' && !window.confirm(`Delete "${dish.title}" from the menu?`)) {
+      return;
+    }
+
+    const res = await fetch('/api/posts', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: dish.id }),
+    });
+    if (res.ok) {
+      await loadDashboardData();
     }
   }
 
@@ -572,26 +619,84 @@ export default function ChefAdminPage() {
           {message && <p className="text-sm font-semibold text-emerald-700">{message}</p>}
         </form>
 
+        {/* Active & Sold-Out Menu Items with Inline Price Edit, Toggle & Delete */}
         <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-          <h2 className="text-lg font-bold mb-4">Active Menu Items ({dishes.length})</h2>
-          <div className="divide-y divide-slate-200">
-            {dishes.map((dish) => (
-              <div key={dish.id} className="py-3 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  {dish.cover_image_url && (
-                    <img src={dish.cover_image_url} alt={dish.title} className="w-12 h-12 rounded-lg object-cover" />
-                  )}
-                  <div>
-                    <p className="font-bold text-sm">{dish.title}</p>
-                    <p className="text-xs text-slate-500">
-                      {dish.category} &bull; {dish.meal_type || 'Lunch'} &bull; {dish.cuisine || 'African'} &bull; {dish.main_ingredient || 'Chicken'} &bull; {Number(dish.price_ugx || 15000).toLocaleString()} UGX
-                    </p>
+          <h2 className="text-lg font-bold mb-4">Menu Management ({dishes.length})</h2>
+          {dishes.length === 0 ? (
+            <p className="text-sm text-slate-500">No dishes added yet. Use the form above to publish your first dish.</p>
+          ) : (
+            <div className="divide-y divide-slate-200">
+              {dishes.map((dish) => (
+                <div key={dish.id} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    {dish.cover_image_url && (
+                      <img src={dish.cover_image_url} alt={dish.title} className="w-14 h-14 rounded-xl object-cover shrink-0" />
+                    )}
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-bold text-sm">{dish.title}</p>
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                            dish.published
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-900'
+                          }`}
+                        >
+                          {dish.published ? 'Live on Menu' : 'Sold Out / Hidden'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {dish.category} &bull; {dish.meal_type || 'Lunch'} &bull; {dish.cuisine || 'African'} &bull; {dish.main_ingredient || 'Chicken'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Price Edit, Sold-Out Toggle & Delete Controls */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={1000}
+                        step={500}
+                        value={priceEdits[dish.id] ?? dish.price_ugx}
+                        onChange={(e) =>
+                          setPriceEdits((prev) => ({ ...prev, [dish.id]: e.target.value }))
+                        }
+                        className="w-28 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateDishPrice(dish.id)}
+                        className="bg-slate-900 hover:bg-amber-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition"
+                      >
+                        Save Price
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleDishPublished(dish)}
+                      className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition ${
+                        dish.published
+                          ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+                          : 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                      }`}
+                    >
+                      {dish.published ? 'Mark Sold Out' : 'Mark Available'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteDish(dish)}
+                      className="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition"
+                    >
+                      Delete
+                    </button>
                   </div>
                 </div>
-                <span className="text-xs font-semibold text-emerald-700">Live</span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </main>
