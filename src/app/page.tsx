@@ -46,9 +46,6 @@ export default async function HomePage() {
               <h1 className="text-2xl sm:text-4xl font-serif font-extrabold tracking-tight">
                 Chef&apos;s Table &amp; Food Hub
               </h1>
-              <p className="text-xs sm:text-sm text-slate-300">
-                Watch behind-the-scenes cooking reels, explore today&apos;s signature dishes, and order hot delivery via MTN MoMo, Airtel Money, PayPal, or Cash on Delivery.
-              </p>
             </div>
           </div>
 
