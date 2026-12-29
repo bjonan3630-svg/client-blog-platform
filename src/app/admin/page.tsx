@@ -93,6 +93,7 @@ export default function ChefAdminPage() {
   useEffect(() => {
     loadDashboardData();
   }, []);
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setAuthError('');
@@ -281,7 +282,6 @@ export default function ChefAdminPage() {
     );
     return 'https://wa.' + `me/${customerWa}?text=${quoteMsg}`;
   }
-
   if (!authenticated) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -307,6 +307,16 @@ export default function ChefAdminPage() {
         </form>
       </main>
     );
+  }
+
+  const filteredOrders = orders.filter((o) => {
+    const q = orderSearch.trim().toLowerCase();
+    if (!q) return true;
+    return `${o.invoice_no || ''} ${o.receipt_no || ''} ${o.order_ref} ${o.customer_name} ${o.customer_phone} ${o.items_summary}`
+      .toLowerCase()
+      .includes(q);
+  });
+
   return (
     <main className="min-h-screen bg-slate-50 p-4 md:p-8 text-slate-900">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -330,7 +340,7 @@ export default function ChefAdminPage() {
         <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold">Order &amp; Quotation Tracker ({orders.length})</h2>
+              <h2 className="text-lg font-bold">Order &amp; Quotation Tracker ({filteredOrders.length})</h2>
               <p className="text-xs text-slate-500">Search by Invoice No (CHF-INV-...), Receipt No, Customer Name, or Phone</p>
             </div>
             <div className="flex items-center gap-2">
@@ -350,19 +360,12 @@ export default function ChefAdminPage() {
               </button>
             </div>
           </div>
-          {orders.length === 0 ? (
-            <p className="text-sm text-slate-500">No orders yet. Place a test order or custom request on the home page!</p>
+
+          {filteredOrders.length === 0 ? (
+            <p className="text-sm text-slate-500">No matching orders found.</p>
           ) : (
             <div className="divide-y divide-slate-200">
-              {orders
-              .filter((o) => {
-                const q = orderSearch.trim().toLowerCase();
-                if (!q) return true;
-                return `${o.invoice_no || ''} ${o.receipt_no || ''} ${o.order_ref} ${o.customer_name} ${o.customer_phone} ${o.items_summary}`
-                  .toLowerCase()
-                  .includes(q);
-              })
-              .map((order) => (
+              {filteredOrders.map((order) => (
                 <div key={order.id} className="py-5 flex flex-col gap-4">
                   <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                     <div className="space-y-1.5">
@@ -638,7 +641,6 @@ export default function ChefAdminPage() {
           {message && <p className="text-sm font-semibold text-emerald-700">{message}</p>}
         </form>
 
-        {/* Active & Sold-Out Menu Items with Inline Price Edit, Toggle & Delete */}
         <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
           <h2 className="text-lg font-bold mb-4">Menu Management ({dishes.length})</h2>
           {dishes.length === 0 ? (
@@ -670,7 +672,6 @@ export default function ChefAdminPage() {
                     </div>
                   </div>
 
-                  {/* Price Edit, Sold-Out Toggle & Delete Controls */}
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex items-center gap-1.5">
                       <input
