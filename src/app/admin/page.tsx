@@ -350,6 +350,8 @@ export default function ChefAdminPage() {
               </button>
             </div>
           </div>
+          {orders.length === 0 ? (
+            <p className="text-sm text-slate-500">No orders yet. Place a test order or custom request on the home page!</p>
           ) : (
             <div className="divide-y divide-slate-200">
               {orders
