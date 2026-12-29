@@ -52,6 +52,7 @@ export default function MenuOrderHub({
   const [recipeFilterGroup, setRecipeFilterGroup] = useState<RecipeFilterGroup>('ALL');
   const [selectedSubFilter, setSelectedSubFilter] = useState<string>('');
   const [recipeSearchText, setRecipeSearchText] = useState('');
+  const [selectedDishModal, setSelectedDishModal] = useState<Dish | null>(null);
 
   const [activeTray, setActiveTray] = useState<OrderTrayType>('MENU');
   const [cart, setCart] = useState<Record<number, number>>({});
@@ -160,7 +161,6 @@ export default function MenuOrderHub({
       setTrackerMsg(data.error || 'Could not cancel order.');
     }
   }
-
   const navTabs = ['Recipes', 'Cooking', 'Culture', 'Videos', 'Direct Kitchen Order'];
 
   const filteredDishes = dishes.filter((d) => {
@@ -347,9 +347,9 @@ export default function MenuOrderHub({
       : recipeFilterGroup === 'INGREDIENT'
       ? INGREDIENT_OPTIONS
       : [];
+
   return (
-    <div className="space-y-8">
-      {/* Black Editorial Navigation Bar */}
+    <div className="space-y-8 pb-24">
       <nav className="bg-black text-white rounded-xl px-4 py-3.5 shadow-sm overflow-x-auto">
         <div className="flex items-center justify-center gap-6 sm:gap-10 min-w-max">
           {navTabs.map((tab) => {
@@ -380,11 +380,8 @@ export default function MenuOrderHub({
           })}
         </div>
       </nav>
-
-      {/* Tab View 1: Three Order Trays + Live Quote Payment & Cancellation Portal */}
       {activeTab === 'Direct Kitchen Order' ? (
         <section id="order-tray" className="space-y-6">
-          {/* Live Quotation Status, Payment & Cancellation Portal */}
           <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -524,7 +521,6 @@ export default function MenuOrderHub({
             {trackerMsg && <p className="text-xs text-amber-300">{trackerMsg}</p>}
           </div>
 
-          {/* Three Order Tray Selector Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <button
               type="button"
@@ -594,7 +590,6 @@ export default function MenuOrderHub({
             </button>
           </div>
 
-          {/* Active Tray Checkout Box */}
           <div className="bg-white border-2 border-amber-500 rounded-2xl p-6 shadow-md space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4">
               <div>
@@ -916,7 +911,6 @@ export default function MenuOrderHub({
           </div>
         </section>
       ) : (
-        /* Tab View 2: Recipes (By Meal / By Cuisine / By Ingredients), Cooking, Culture, or Videos */
         <>
           {activeTab === 'Recipes' && (
             <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
@@ -1037,17 +1031,23 @@ export default function MenuOrderHub({
                     key={dish.id}
                     className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
                   >
-                    {dish.cover_image_url ? (
-                      <img
-                        src={dish.cover_image_url}
-                        alt={dish.title}
-                        className="w-full h-52 object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-36 bg-gradient-to-r from-slate-900 to-amber-900 flex items-center justify-center text-amber-200 text-xs font-bold uppercase tracking-widest">
-                        {dish.category}
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDishModal(dish)}
+                      className="text-left group block w-full focus:outline-none"
+                    >
+                      {dish.cover_image_url ? (
+                        <img
+                          src={dish.cover_image_url}
+                          alt={dish.title}
+                          className="w-full h-52 object-cover group-hover:opacity-95 transition"
+                        />
+                      ) : (
+                        <div className="w-full h-36 bg-gradient-to-r from-slate-900 to-amber-900 flex items-center justify-center text-amber-200 text-xs font-bold uppercase tracking-widest">
+                          {dish.category}
+                        </div>
+                      )}
+                    </button>
 
                     <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                       <div>
@@ -1076,10 +1076,22 @@ export default function MenuOrderHub({
                             {price.toLocaleString()} UGX
                           </span>
                         </div>
-                        <h3 className="text-lg font-bold mt-2 text-slate-900">{dish.title}</h3>
-                        <p className="text-sm text-slate-600 mt-1.5 line-clamp-3">
-                          {dish.excerpt || dish.content}
-                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDishModal(dish)}
+                          className="text-left block w-full mt-2 group"
+                        >
+                          <h3 className="text-lg font-bold text-slate-900 group-hover:text-amber-700 transition">
+                            {dish.title}
+                          </h3>
+                          <p className="text-sm text-slate-600 mt-1.5 line-clamp-3">
+                            {dish.excerpt || dish.content}
+                          </p>
+                          <span className="inline-block mt-2 text-xs font-bold text-amber-700 group-hover:underline">
+                            Read Full Recipe &amp; Ingredients &rarr;
+                          </span>
+                        </button>
                       </div>
 
                       <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
@@ -1138,6 +1150,141 @@ export default function MenuOrderHub({
             </div>
           )}
         </>
+      )}
+
+      {/* Full Recipe Popup Modal */}
+      {selectedDishModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setSelectedDishModal(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 my-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {selectedDishModal.cover_image_url && (
+              <div className="relative h-64 sm:h-72 bg-slate-900">
+                <img
+                  src={selectedDishModal.cover_image_url}
+                  alt={selectedDishModal.title}
+                  className="w-full h-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSelectedDishModal(null)}
+                  className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/75 text-white font-bold flex items-center justify-center hover:bg-black"
+                >
+                  &#10005;
+                </button>
+              </div>
+            )}
+
+            <div className="p-6 sm:p-8 space-y-5 max-h-[75vh] overflow-y-auto">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
+                    {selectedDishModal.category}
+                  </span>
+                  {selectedDishModal.meal_type && (
+                    <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">
+                      {selectedDishModal.meal_type}
+                    </span>
+                  )}
+                  {selectedDishModal.cuisine && (
+                    <span className="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">
+                      {selectedDishModal.cuisine}
+                    </span>
+                  )}
+                  {selectedDishModal.main_ingredient && (
+                    <span className="text-xs font-semibold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">
+                      {selectedDishModal.main_ingredient}
+                    </span>
+                  )}
+                </div>
+
+                {!selectedDishModal.cover_image_url && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDishModal(null)}
+                    className="text-xs font-bold text-slate-500 hover:text-slate-900"
+                  >
+                    Close &#10005;
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h2 className="text-2xl font-serif font-extrabold text-slate-900">
+                  {selectedDishModal.title}
+                </h2>
+                <span className="text-base font-extrabold text-amber-900 bg-amber-100 px-3.5 py-1 rounded-full self-start sm:self-auto shrink-0">
+                  {(Number(selectedDishModal.price_ugx) || 15000).toLocaleString()} UGX
+                </span>
+              </div>
+
+              <div className="border-t border-slate-100 pt-4 space-y-3">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                  Ingredients, Preparation &amp; Chef Notes
+                </h3>
+                <p className="text-sm sm:text-base text-slate-700 whitespace-pre-line leading-relaxed">
+                  {selectedDishModal.content || selectedDishModal.excerpt}
+                </p>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-3">
+                {selectedDishModal.video_url && (
+                  <a
+                    href={selectedDishModal.video_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 text-center bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold py-3 px-4 rounded-xl text-sm transition"
+                  >
+                    &#9654; Watch Cooking Reel
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    addToCart(selectedDishModal.id);
+                    setSelectedDishModal(null);
+                  }}
+                  className="flex-1 bg-slate-900 hover:bg-amber-600 text-white font-bold py-3 px-4 rounded-xl text-sm transition"
+                >
+                  + Add to Menu Tray ({(Number(selectedDishModal.price_ugx) || 15000).toLocaleString()} UGX)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sticky Bottom Tray Bar on Mobile & Desktop */}
+      {totalCount > 0 && activeTab !== 'Direct Kitchen Order' && (
+        <div className="fixed bottom-4 left-4 right-4 z-40 max-w-2xl mx-auto">
+          <div className="bg-slate-950 text-white border-2 border-amber-500 rounded-2xl px-4 py-3.5 shadow-2xl flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-amber-400">
+                {totalCount} item{totalCount > 1 ? 's' : ''} in Menu Tray
+              </p>
+              <p className="text-base font-extrabold">
+                {menuTotalUgx.toLocaleString()} UGX
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTray('MENU');
+                setActiveTab('Direct Kitchen Order');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="bg-amber-600 hover:bg-amber-500 text-white font-extrabold text-xs sm:text-sm px-5 py-2.5 rounded-xl transition shadow-md"
+            >
+              View Tray &rarr;
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
