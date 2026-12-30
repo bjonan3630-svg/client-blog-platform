@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { sql } from '@/lib/db';
 
@@ -14,7 +14,7 @@ export async function GET() {
   try {
     const posts = await sql`
       SELECT id, title, slug, excerpt, category, meal_type, cuisine, main_ingredient,
-             cover_image_url, video_url, is_premium, price_ugx, published, created_at
+             prep_time, servings, cover_image_url, video_url, is_premium, price_ugx, published, created_at
       FROM posts
       ORDER BY created_at DESC
     `;
@@ -42,6 +42,8 @@ export async function POST(req: Request) {
       meal_type,
       cuisine,
       main_ingredient,
+      prep_time,
+      servings,
       is_premium,
       price_ugx,
       published,
@@ -56,7 +58,7 @@ export async function POST(req: Request) {
     const result = await sql`
       INSERT INTO posts (
         title, slug, excerpt, content, cover_image_url, video_url,
-        category, meal_type, cuisine, main_ingredient, is_premium, price_ugx, published
+        category, meal_type, cuisine, main_ingredient, prep_time, servings, is_premium, price_ugx, published
       )
       VALUES (
         ${title},
@@ -69,6 +71,8 @@ export async function POST(req: Request) {
         ${meal_type || 'Lunch'},
         ${cuisine || 'African'},
         ${main_ingredient || 'Chicken'},
+        ${prep_time || '45 mins'},
+        ${servings || 'Serves 2'},
         ${Boolean(is_premium)},
         ${Number(price_ugx) || 0},
         ${Boolean(published)}
@@ -82,7 +86,6 @@ export async function POST(req: Request) {
   }
 }
 
-// Chef updates dish price or toggles Sold Out / Live status
 export async function PATCH(req: Request) {
   const cookieStore = await cookies();
   if (cookieStore.get('admin_session')?.value !== 'authenticated') {
@@ -117,7 +120,6 @@ export async function PATCH(req: Request) {
   }
 }
 
-// Chef deletes a dish from the menu
 export async function DELETE(req: Request) {
   const cookieStore = await cookies();
   if (cookieStore.get('admin_session')?.value !== 'authenticated') {
