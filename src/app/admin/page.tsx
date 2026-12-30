@@ -1342,20 +1342,7 @@ export default function ChefAdminPage() {
                 >
                   {websiteStatus === 'online' ? 'Pause Website Orders' : 'Resume Website Online'}
                 </button>
-
-                  <button
-                  type="button"
-                  onClick={async () => {
-                    if (!window.confirm('Wipe all test orders, reviews, and pantry items and reset CHF-INV-2027-001?')) return;
-                    const res = await fetch('/api/settings', { method: 'DELETE' });
-                    if (res.ok) await loadDashboardData();
-                  }}
-                  className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold px-4 py-2.5 rounded-xl"
-                >
-                  Reset Test Data
-                </button>
-
-                <a href="/" target="_blank" rel="noopener noreferrer" className="bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl">
+               <a href="/" target="_blank" rel="noopener noreferrer" className="bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl">
                   Open Site &rarr;
                 </a>
               </div>
