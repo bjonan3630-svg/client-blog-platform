@@ -119,39 +119,12 @@ export default async function HomePage() {
           </section>
         )}
 
-        {!dbError && (
-          <MenuOrderHub
-            dishes={dishes}
-            initialReviews={reviews}
-            paypalHandle={paypalHandle}
-            chefWhatsapp={chefWhatsapp}
-          />
-        )}
-
-        {/* About the Chef & Culinary Credentials */}
-        <section className="bg-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 flex flex-col md:flex-row items-center gap-6">
-          <img
-            src="/chef-logo-512.png"
-            alt="Executive Chef Emblem"
-            className="w-24 h-24 rounded-full bg-white p-2 object-contain border-2 border-amber-500 shrink-0"
-          />
-          <div className="space-y-2 text-center md:text-left">
-            <span className="text-xs font-extrabold uppercase tracking-widest text-amber-400">
-              Meet the Executive Chef
-            </span>
-            <h2 className="text-2xl font-serif font-extrabold">
-              Crafted Fresh to Order &bull; Private Dining &amp; Bespoke Catering
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Every dish at Chef&apos;s Table &amp; Food Hub is prepared from scratch using fresh local produce, prime cuts, and authentic global spices. From everyday family lunches to full-service corporate luncheons, introductions, and private dinners up to 300+ guests, we bring restaurant-grade plating directly to your table.
-            </p>
-            <div className="flex flex-wrap justify-center md:justify-start gap-2 pt-1 text-[11px] font-bold text-amber-300">
-              <span className="bg-white/10 px-3 py-1 rounded-full">&#10003; Fresh Daily Ingredients</span>
-              <span className="bg-white/10 px-3 py-1 rounded-full">&#10003; Strict Kitchen Hygiene Standards</span>
-              <span className="bg-white/10 px-3 py-1 rounded-full">&#10003; Custom Dietary &amp; Event Menus</span>
-            </div>
-          </div>
-        </section>
+        <MenuOrderHub
+          dishes={dishes}
+          initialReviews={reviews}
+          paypalHandle={paypalHandle}
+          chefWhatsapp={chefWhatsapp}
+        />
       </div>
     </main>
   );
