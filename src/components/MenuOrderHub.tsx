@@ -203,7 +203,6 @@ export default function MenuOrderHub({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        receipt_no: revReceipt,
         customer_name: revName,
         rating: revRating,
         comment: revComment,
@@ -1229,34 +1228,24 @@ export default function MenuOrderHub({
         </>
       )}
 
-      {/* Verified Diner Reviews & Rating Submission */}
+      {/* Client Reviews & Event Testimonials */}
       <section className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
-              Verified Diner Feedback
-            </span>
-            <h2 className="text-xl font-serif font-extrabold text-slate-900">
-              Client Reviews &amp; Event Testimonials
-            </h2>
-          </div>
-          <span className="text-xs font-semibold text-slate-500">
-            Verified by Receipt No (CHF-RCPT-2027-...)
+        <div className="border-b border-slate-100 pb-4">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
+            Guest Feedback
           </span>
+          <h2 className="text-xl font-serif font-extrabold text-slate-900">
+            Client Reviews &amp; Event Testimonials
+          </h2>
         </div>
 
         {reviews.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {reviews.map((rev) => (
               <div key={rev.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-amber-500 text-sm tracking-tight">
-                    {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
-                  </span>
-                  <span className="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
-                    &#10003; Verified Diner ({rev.receipt_no})
-                  </span>
-                </div>
+                <span className="text-amber-500 text-sm tracking-tight block">
+                  {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
+                </span>
                 <p className="text-sm text-slate-700 italic">&ldquo;{rev.comment}&rdquo;</p>
                 <p className="text-xs font-bold text-slate-900">&mdash; {rev.customer_name}</p>
               </div>
@@ -1266,17 +1255,9 @@ export default function MenuOrderHub({
 
         <form onSubmit={handleReviewSubmit} className="bg-amber-50/60 border border-amber-200 rounded-2xl p-4 space-y-3">
           <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-            Already Ordered? Leave a Verified Review
+            Share Your Experience
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="text"
-              placeholder="Receipt No (e.g. CHF-RCPT-2027-001) *"
-              value={revReceipt}
-              onChange={(e) => setRevReceipt(e.target.value)}
-              className="border border-slate-300 bg-white rounded-xl px-3 py-2 text-xs uppercase"
-              required
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
               placeholder="Your Name *"
@@ -1300,7 +1281,7 @@ export default function MenuOrderHub({
           <div className="flex flex-col sm:flex-row gap-3">
             <input
               type="text"
-              placeholder="Share your experience with the meal or catering service *"
+              placeholder="Tell us about your meal or catering experience *"
               value={revComment}
               onChange={(e) => setRevComment(e.target.value)}
               className="flex-1 border border-slate-300 bg-white rounded-xl px-3 py-2 text-xs"
@@ -1311,7 +1292,7 @@ export default function MenuOrderHub({
               disabled={submittingReview}
               className="bg-slate-900 hover:bg-amber-600 text-white font-bold text-xs px-5 py-2 rounded-xl transition shrink-0"
             >
-              {submittingReview ? 'Verifying...' : 'Post Review'}
+              {submittingReview ? 'Posting...' : 'Post Review'}
             </button>
           </div>
           {revFeedback && <p className="text-xs font-semibold text-amber-900">{revFeedback}</p>}
