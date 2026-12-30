@@ -44,7 +44,15 @@ interface PantryItem {
   updated_at: string;
 }
 
-type AdminScreen = 'KITCHEN' | 'FINANCE' | 'ORDERS_BOARD' | 'FOOD_MGMT' | 'WEBSITE';
+type AdminScreen = 'KITCHEN' | 'FINANCE' | 'ORDERS_BOARD' | 'FOOD_MGMT' | 'REVIEWS' | 'WEBSITE';
+
+interface ReviewItem {
+  id: number;
+  customer_name: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+}
 
 function formatUgPhone(phone: string) {
   const digits = phone.replace(/\D/g, '');
@@ -100,12 +108,18 @@ export default function ChefAdminPage() {
   const [boardStatusFilter, setBoardStatusFilter] = useState<string>('ALL');
 
   async function loadDashboardData() {
-    const [postsRes, ordersRes, settingsRes, pantryRes] = await Promise.all([
+    const [postsRes, ordersRes, settingsRes, pantryRes, reviewsRes] = await Promise.all([
       fetch('/api/posts'),
       fetch('/api/orders'),
       fetch('/api/settings'),
       fetch('/api/pantry'),
+      fetch('/api/reviews'),
     ]);
+
+    if (reviewsRes.ok) {
+      const revData = await reviewsRes.json();
+      setReviews(revData.reviews || []);
+    }
 
     if (postsRes.ok) {
       const pData = await postsRes.json();
@@ -292,6 +306,16 @@ export default function ChefAdminPage() {
       setPantryName('');
       await loadDashboardData();
     }
+  }
+
+  async function handleDeleteReview(rev: ReviewItem) {
+    if (typeof window !== 'undefined' && !window.confirm(`Delete review from "${rev.customer_name}"?`)) return;
+    const res = await fetch('/api/reviews', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: rev.id }),
+    });
+    if (res.ok) await loadDashboardData();
   }
 
   async function handleAdjustPantryStock(item: PantryItem, delta: number) {
@@ -501,6 +525,19 @@ export default function ChefAdminPage() {
 
           <div className="space-y-1">
             <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Channels</p>
+
+            <button
+              type="button"
+              onClick={() => setActiveScreen('REVIEWS')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+                activeScreen === 'REVIEWS' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <span>Client Reviews</span>
+              <span className="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
+                {reviews.length}
+              </span>
+            </button>
 
             <button
               type="button"
@@ -887,7 +924,7 @@ export default function ChefAdminPage() {
             </div>
           </div>
         )}
-        
+
         {/* SCREEN 4: FOOD MANAGEMENT (Tab 1: Chef's Pantry / Food Store | Tab 2: Menu Entries) */}
         {activeScreen === 'FOOD_MGMT' && (
           <div className="max-w-6xl mx-auto space-y-6">
@@ -1327,6 +1364,62 @@ export default function ChefAdminPage() {
               </div>
               <iframe src="/" title="Live Chef Website Preview" className="w-full h-[650px] border-0" />
             </div>
+          </div>
+        )}
+
+        {/* SCREEN 6: CLIENT REVIEWS MODERATION */}
+        {activeScreen === 'REVIEWS' && (
+          <div className="max-w-5xl mx-auto space-y-6">
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-xl font-extrabold text-slate-900">Client Reviews &amp; Testimonials ({reviews.length})</h1>
+                <p className="text-xs text-slate-500">
+                  Read feedback submitted by diners on the live site and remove any spam comments
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadDashboardData}
+                className="text-xs font-bold bg-slate-100 hover:bg-slate-200 px-3.5 py-2 rounded-xl self-start sm:self-auto"
+              >
+                Refresh Reviews
+              </button>
+            </div>
+
+            {reviews.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+                No guest reviews submitted yet. Reviews posted on the public Reviews tab appear here automatically.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {reviews.map((rev) => (
+                  <div key={rev.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs flex flex-col justify-between space-y-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-amber-500 text-base tracking-tight">
+                          {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {new Date(rev.created_at).toLocaleDateString('en-GB')}
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-700 italic">&ldquo;{rev.comment}&rdquo;</p>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-slate-900">&mdash; {rev.customer_name}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteReview(rev)}
+                        className="text-[11px] font-bold px-3 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition"
+                      >
+                        Delete Review
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </main>
