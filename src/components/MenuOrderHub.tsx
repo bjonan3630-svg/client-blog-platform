@@ -225,7 +225,7 @@ export default function MenuOrderHub({
     }
   }
 
-  const navTabs = ['Recipes', 'Cooking', 'Culture', 'Videos', 'Direct Kitchen Order', 'About Chef'];
+  const navTabs = ['Recipes', 'Cooking', 'Culture', 'Videos', 'Direct Kitchen Order', 'About Chef', 'Reviews'];
 
   const filteredDishes = dishes.filter((d) => {
     if (activeTab === 'Videos') {
