@@ -80,6 +80,7 @@ export default function ChefAdminPage() {
   const [pantryCost, setPantryCost] = useState(5000);
   const [pantryReorder, setPantryReorder] = useState(2);
   const [savingPantry, setSavingPantry] = useState(false);
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [websiteStatus, setWebsiteStatus] = useState<'online' | 'paused'>('online');
 
   // Add Dish Form States
@@ -103,6 +104,7 @@ export default function ChefAdminPage() {
   const [dishes, setDishes] = useState<DishItem[]>([]);
   const [priceEdits, setPriceEdits] = useState<Record<number, string>>({});
   const [orders, setOrders] = useState<OrderItem[]>([]);
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [quoteInputs, setQuoteInputs] = useState<Record<number, string>>({});
   const [orderSearch, setOrderSearch] = useState('');
   const [boardStatusFilter, setBoardStatusFilter] = useState<string>('ALL');
