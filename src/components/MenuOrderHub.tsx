@@ -21,7 +21,6 @@ export interface Dish {
 
 export interface ReviewItem {
   id: number;
-  receipt_no: string;
   customer_name: string;
   rating: number;
   comment: string;
@@ -49,6 +48,7 @@ interface TrackedOrder {
   total_ugx: number;
   payment_method: string;
   status: string;
+  payment_status?: string;
 }
 
 const MEAL_OPTIONS = ['Breakfast', 'Lunch', 'Dinner', 'Appetizers', 'Desserts', 'Snacks'];
@@ -102,10 +102,9 @@ export default function MenuOrderHub({
   const [trackerMsg, setTrackerMsg] = useState('');
   const [payingQuote, setPayingQuote] = useState(false);
   const [cancellingQuote, setCancellingQuote] = useState(false);
+  const [refreshingOrder, setRefreshingOrder] = useState(false);
 
-  // Verified Diner Reviews
   const [reviews, setReviews] = useState<ReviewItem[]>(initialReviews);
-  const [revReceipt, setRevReceipt] = useState('');
   const [revName, setRevName] = useState('');
   const [revRating, setRevRating] = useState(5);
   const [revComment, setRevComment] = useState('');
@@ -117,20 +116,23 @@ export default function MenuOrderHub({
 
   async function fetchOrderStatus(refCode: string) {
     if (!refCode.trim()) return;
+    setRefreshingOrder(true);
     setTrackerMsg('');
     const res = await fetch(`/api/orders?order_ref=${encodeURIComponent(refCode.trim())}`);
     const data = await res.json();
+    setRefreshingOrder(false);
     if (res.ok && data.order) {
       setTrackedOrder(data.order);
+      try {
+        localStorage.setItem('chef_hub_last_order', data.order.invoice_no || data.order.order_ref);
+      } catch {}
     } else {
       setTrackedOrder(null);
-      setTrackerMsg(data.error || 'Order not found.');
     }
   }
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      // Load saved customer details for 2-tap repeat ordering
       try {
         const saved = localStorage.getItem('chef_hub_customer');
         if (saved) {
@@ -147,6 +149,11 @@ export default function MenuOrderHub({
       if (orderParam) {
         setActiveTab('Direct Kitchen Order');
         fetchOrderStatus(orderParam);
+      } else {
+        try {
+          const lastRef = localStorage.getItem('chef_hub_last_order');
+          if (lastRef) fetchOrderStatus(lastRef);
+        } catch {}
       }
     }
   }, []);
@@ -212,8 +219,7 @@ export default function MenuOrderHub({
     setSubmittingReview(false);
 
     if (res.ok) {
-      setRevFeedback('Thank you! Your verified diner review is now live.');
-      setRevReceipt('');
+      setRevFeedback('Thank you! Your review has been posted.');
       setRevComment('');
       const listRes = await fetch('/api/reviews');
       if (listRes.ok) {
@@ -221,7 +227,7 @@ export default function MenuOrderHub({
         setReviews(listData.reviews || []);
       }
     } else {
-      setRevFeedback(data.error || 'Could not verify receipt.');
+      setRevFeedback(data.error || 'Could not post review.');
     }
   }
 
@@ -331,7 +337,6 @@ export default function MenuOrderHub({
       notes = cateringMenuNotes.trim();
     }
 
-    // Save customer contact info locally for fast repeat ordering
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem(
@@ -370,10 +375,7 @@ export default function MenuOrderHub({
       return;
     }
 
-    if (data.checkoutUrl) {
-      window.location.href = data.checkoutUrl;
-      return;
-    }
+    const displayRef = data.invoiceNo || data.orderRef;
 
     setOrderResult({
       orderRef: data.orderRef,
@@ -384,6 +386,7 @@ export default function MenuOrderHub({
       method: paymentMethod,
       isQuote: totalUgx === 0,
     });
+    fetchOrderStatus(displayRef);
 
     if (activeTray === 'MENU') setCart({});
   }
@@ -398,15 +401,13 @@ export default function MenuOrderHub({
 
   const cancelWhatsappText = trackedOrder
     ? encodeURIComponent(
-        `Hello Chef, I would like to decline the quotation and cancel ${trackedOrder.invoice_no || `#${trackedOrder.order_ref}`} (${trackedOrder.items_summary}) as it is outside my current budget. Thank you!`
+        `Hello Chef, I would like to cancel ${trackedOrder.invoice_no || `#${trackedOrder.order_ref}`} (${trackedOrder.items_summary}). Thank you!`
       )
     : '';
 
   const canClientCancel =
     trackedOrder &&
-    (trackedOrder.status === 'awaiting_quote' ||
-      trackedOrder.status === 'quoted' ||
-      trackedOrder.status === 'pending');
+    ['waiting', 'awaiting_quote', 'quoted', 'pending'].includes(trackedOrder.status);
 
   const activeSubOptions =
     recipeFilterGroup === 'MEAL'
@@ -416,6 +417,31 @@ export default function MenuOrderHub({
       : recipeFilterGroup === 'INGREDIENT'
       ? INGREDIENT_OPTIONS
       : [];
+  const isClientOrderPaid =
+    trackedOrder &&
+    (trackedOrder.payment_status === 'Paid' ||
+      ['open', 'in_transit', 'paid', 'preparing', 'delivered'].includes(trackedOrder.status));
+
+  const clientStatusDisplay = trackedOrder
+    ? trackedOrder.status === 'cancelled' || trackedOrder.status === 'cancelled_by_client'
+      ? 'Cancelled'
+      : trackedOrder.status === 'flagged'
+      ? 'Flagged — Contact Chef'
+      : trackedOrder.status === 'delivered'
+      ? 'Delivered'
+      : trackedOrder.status === 'in_transit'
+      ? 'In Transit (On the Way)'
+      : trackedOrder.status === 'preparing'
+      ? 'Cooking in Kitchen'
+      : isClientOrderPaid
+      ? 'Open & Paid — Sent to Kitchen'
+      : trackedOrder.status === 'quoted'
+      ? 'Accepted — Ready for Payment'
+      : trackedOrder.status === 'awaiting_quote'
+      ? 'Waiting for Chef Quotation'
+      : 'Waiting for Kitchen Acceptance'
+    : '';
+
   return (
     <div className="space-y-8 pb-24">
       <nav className="bg-black text-white rounded-xl px-4 py-3.5 shadow-sm overflow-x-auto">
@@ -451,73 +477,65 @@ export default function MenuOrderHub({
 
       {activeTab === 'Direct Kitchen Order' ? (
         <section id="order-tray" className="space-y-6">
-          {/* Only displays when a client opens a direct quotation payment link (?order=CHF-INV-...) */}
+          {/* Automatic Live Status Card for the Client's Order */}
           {trackedOrder && (
-            <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm space-y-3">
+            <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm space-y-3 border border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-extrabold text-sm text-white">
-                    {trackedOrder.invoice_no || `#${trackedOrder.order_ref}`}
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                    Your Order Status:
                   </span>
-                  {trackedOrder.receipt_no && (
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                      Receipt: {trackedOrder.receipt_no}
-                    </span>
-                  )}
+                  <span className="font-extrabold text-sm text-white">
+                    {trackedOrder.receipt_no || trackedOrder.invoice_no || `#${trackedOrder.order_ref}`}
+                  </span>
                   <span
                     className={`text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${
-                      trackedOrder.status === 'cancelled_by_client'
+                      trackedOrder.status === 'cancelled' || trackedOrder.status === 'cancelled_by_client'
                         ? 'bg-red-500/20 text-red-300 border-red-500/40'
-                        : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        : isClientOrderPaid
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                        : 'bg-purple-500/20 text-purple-200 border-purple-500/40'
                     }`}
                   >
-                    {trackedOrder.status === 'awaiting_quote'
-                      ? 'Wait for Quotation'
-                      : trackedOrder.status === 'quoted'
-                      ? 'Quotation Ready — Pay Now'
-                      : trackedOrder.status === 'cancelled_by_client'
-                      ? 'Cancelled by Client'
-                      : trackedOrder.status.replace('_', ' ')}
+                    ● {clientStatusDisplay}
                   </span>
                 </div>
-                <span className="text-base font-extrabold text-amber-400">
-                  {trackedOrder.status === 'cancelled_by_client'
-                    ? 'Cancelled'
-                    : Number(trackedOrder.total_ugx) > 0
-                    ? `${Number(trackedOrder.total_ugx).toLocaleString()} UGX`
-                    : 'Wait for Quotation'}
-                </span>
+
+                <div className="flex items-center gap-3">
+                  <span className="text-base font-extrabold text-amber-400">
+                    {Number(trackedOrder.total_ugx) > 0
+                      ? `${Number(trackedOrder.total_ugx).toLocaleString()} UGX`
+                      : 'Waiting'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => fetchOrderStatus(trackedOrder.invoice_no || trackedOrder.order_ref)}
+                    disabled={refreshingOrder}
+                    className="text-[11px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1 rounded-lg"
+                  >
+                    {refreshingOrder ? 'Updating...' : 'Refresh Status'}
+                  </button>
+                </div>
               </div>
 
               <p className="text-xs text-slate-300">{trackedOrder.items_summary}</p>
 
-              {trackedOrder.status === 'awaiting_quote' && (
-                <p className="text-xs text-amber-200 bg-amber-950/60 border border-amber-700/50 rounded-lg p-3">
-                  <strong>Wait for Quotation:</strong> The chef is reviewing your request and will send your quotation on WhatsApp shortly.
+              {trackedOrder.status === 'waiting' && (
+                <p className="text-xs text-purple-200 bg-purple-950/60 border border-purple-700/50 rounded-lg p-3">
+                  <strong>Status — Waiting:</strong> Your order is on the Chef&apos;s Orders Board. Once accepted, payment instructions will unlock right here.
                 </p>
               )}
 
-              {trackedOrder.status === 'cancelled_by_client' && (
-                <div className="bg-red-950/60 border border-red-800/60 rounded-lg p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <span className="text-xs text-red-200">
-                    You cancelled this order. Need a revised menu? Let the chef know on WhatsApp.
-                  </span>
-                  <a
-                    href={`${waBase}${chefWhatsapp}?text=${cancelWhatsappText}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg shrink-0"
-                  >
-                    Notify Chef on WhatsApp
-                  </a>
-                </div>
+              {trackedOrder.status === 'awaiting_quote' && (
+                <p className="text-xs text-amber-200 bg-amber-950/60 border border-amber-700/50 rounded-lg p-3">
+                  <strong>Status — Waiting for Quotation:</strong> The chef is reviewing your request and will send your quotation on WhatsApp shortly.
+                </p>
               )}
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 {Number(trackedOrder.total_ugx) > 0 &&
-                  trackedOrder.status !== 'paid' &&
-                  trackedOrder.status !== 'preparing' &&
-                  trackedOrder.status !== 'delivered' &&
+                  !isClientOrderPaid &&
+                  trackedOrder.status !== 'cancelled' &&
                   trackedOrder.status !== 'cancelled_by_client' && (
                     <>
                       <button
@@ -548,18 +566,21 @@ export default function MenuOrderHub({
                     disabled={cancellingQuote}
                     className="bg-red-600/20 hover:bg-red-600/40 border border-red-500/50 text-red-200 text-xs font-bold px-4 py-2.5 rounded-lg"
                   >
-                    {cancellingQuote ? 'Cancelling...' : 'Decline Quote / Cancel Order'}
+                    {cancellingQuote ? 'Cancelling...' : 'Cancel Order'}
                   </button>
                 )}
-              </div>
 
-              {(trackedOrder.status === 'paid' ||
-                trackedOrder.status === 'preparing' ||
-                trackedOrder.status === 'delivered') && (
-                <p className="text-xs font-bold text-emerald-400">
-                  &#10003; Payment Confirmed! Official Receipt: {trackedOrder.receipt_no || 'Issued'}.
-                </p>
-              )}
+                {isClientOrderPaid && trackedOrder.receipt_no && (
+                  <a
+                    href={`/invoice/${encodeURIComponent(trackedOrder.receipt_no)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-lg"
+                  >
+                    View / Print Receipt ({trackedOrder.receipt_no})
+                  </a>
+                )}
+              </div>
 
               {trackerMsg && <p className="text-xs text-amber-300">{trackerMsg}</p>}
             </div>
@@ -634,7 +655,6 @@ export default function MenuOrderHub({
               </p>
             </button>
           </div>
-
           {/* Active Tray Checkout Box */}
           <div className="bg-white border-2 border-amber-500 rounded-2xl p-6 shadow-md space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4">
@@ -657,7 +677,7 @@ export default function MenuOrderHub({
               <div className="text-right">
                 <p className="text-xs text-slate-500">Order Status / Total</p>
                 <p className="text-xl font-extrabold text-amber-700">
-                  {activeTray === 'MENU' ? `${menuTotalUgx.toLocaleString()} UGX` : 'Wait for Quotation'}
+                  {activeTray === 'MENU' ? `${menuTotalUgx.toLocaleString()} UGX` : 'Waiting'}
                 </p>
               </div>
             </div>
@@ -913,16 +933,15 @@ export default function MenuOrderHub({
                   : activeTray === 'MENU'
                   ? `Submit Menu Order (${menuTotalUgx.toLocaleString()} UGX)`
                   : activeTray === 'CUSTOM_MEAL'
-                  ? 'Submit Custom Meal Request (Wait for Quotation)'
-                  : 'Request Event Catering Quote (Wait for Quotation)'}
+                  ? 'Submit Custom Meal Request'
+                  : 'Request Event Catering Quote'}
               </button>
             </form>
 
             {orderResult && (
               <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-5 space-y-3">
                 <p className="text-sm font-bold text-emerald-900">
-                  {orderResult.trayLabel} ({orderResult.invoiceNo || `#${orderResult.orderRef}`}) —{' '}
-                  {orderResult.isQuote ? 'Wait for Quotation' : 'Order Received!'}
+                  {orderResult.trayLabel} ({orderResult.invoiceNo || `#${orderResult.orderRef}`}) &mdash; Status: Waiting for Kitchen Acceptance
                 </p>
                 <p className="text-xs text-emerald-800">
                   {orderResult.summary}
@@ -941,16 +960,6 @@ export default function MenuOrderHub({
                   >
                     Notify Chef on WhatsApp
                   </a>
-                  {orderResult.method === 'PAYPAL' && !orderResult.isQuote && (
-                    <a
-                      href={`${ppBase}${paypalHandle}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
-                    >
-                      Pay via PayPal
-                    </a>
-                  )}
                 </div>
               </div>
             )}
@@ -980,8 +989,7 @@ export default function MenuOrderHub({
             </div>
           </div>
         </section>
-
-         ) : activeTab === 'Reviews' ? (
+      ) : activeTab === 'Reviews' ? (
         <section className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
           <div className="border-b border-slate-100 pb-4">
             <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
@@ -996,9 +1004,17 @@ export default function MenuOrderHub({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {reviews.map((rev) => (
                 <div key={rev.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
-                  <span className="text-amber-500 text-sm tracking-tight block">
-                    {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-amber-500 text-sm tracking-tight">
+                      {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      {new Date(rev.created_at).toLocaleString('en-UG', {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      })}
+                    </span>
+                  </div>
                   <p className="text-sm text-slate-700 italic">&ldquo;{rev.comment}&rdquo;</p>
                   <p className="text-xs font-bold text-slate-900">&mdash; {rev.customer_name}</p>
                 </div>
@@ -1051,7 +1067,6 @@ export default function MenuOrderHub({
             {revFeedback && <p className="text-xs font-semibold text-amber-900">{revFeedback}</p>}
           </form>
         </section>
-
       ) : (
         <>
           {activeTab === 'Recipes' && (
@@ -1219,7 +1234,6 @@ export default function MenuOrderHub({
                           </span>
                         </div>
 
-                        {/* Prep Time & Serving Size Pills */}
                         <div className="flex items-center gap-3 mt-2 text-[11px] font-semibold text-slate-500">
                           <span>&#9201; {dish.prep_time || '45 mins'}</span>
                           <span>&#127869; {dish.servings || 'Serves 2'}</span>

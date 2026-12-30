@@ -44,8 +44,6 @@ interface PantryItem {
   updated_at: string;
 }
 
-type AdminScreen = 'KITCHEN' | 'FINANCE' | 'ORDERS_BOARD' | 'FOOD_MGMT' | 'REVIEWS' | 'WEBSITE';
-
 interface ReviewItem {
   id: number;
   customer_name: string;
@@ -53,6 +51,8 @@ interface ReviewItem {
   comment: string;
   created_at: string;
 }
+
+type AdminScreen = 'KITCHEN' | 'FINANCE' | 'ORDERS_BOARD' | 'FOOD_MGMT' | 'REVIEWS' | 'WEBSITE';
 
 function formatUgPhone(phone: string) {
   const digits = phone.replace(/\D/g, '');
@@ -66,24 +66,13 @@ export default function ChefAdminPage() {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
-  // 5-Screen Sidebar Navigation & Sub-tabs
-  const [activeScreen, setActiveScreen] = useState<AdminScreen>('KITCHEN');
+  const [activeScreen, setActiveScreen] = useState<AdminScreen>('ORDERS_BOARD');
   const [kitchenFilter, setKitchenFilter] = useState<'ALL' | 'IN_QUEUE' | 'COOKING' | 'READY'>('ALL');
   const [foodSubTab, setFoodSubTab] = useState<'FOOD_STORE' | 'MENU_ENTRIES'>('FOOD_STORE');
   const [storeIngredientFilter, setStoreIngredientFilter] = useState<string>('ALL');
   const [foodSearch, setFoodSearch] = useState('');
-  const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
-  const [pantryName, setPantryName] = useState('');
-  const [pantryCategory, setPantryCategory] = useState('Vegetables');
-  const [pantryQty, setPantryQty] = useState(10);
-  const [pantryUnit, setPantryUnit] = useState('kg');
-  const [pantryCost, setPantryCost] = useState(5000);
-  const [pantryReorder, setPantryReorder] = useState(2);
-  const [savingPantry, setSavingPantry] = useState(false);
-  const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [websiteStatus, setWebsiteStatus] = useState<'online' | 'paused'>('online');
 
-  // Add Dish Form States
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Recipes');
   const [mealType, setMealType] = useState('Lunch');
@@ -100,13 +89,22 @@ export default function ChefAdminPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
-  // Data Lists & Search
   const [dishes, setDishes] = useState<DishItem[]>([]);
   const [priceEdits, setPriceEdits] = useState<Record<number, string>>({});
   const [orders, setOrders] = useState<OrderItem[]>([]);
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [quoteInputs, setQuoteInputs] = useState<Record<number, string>>({});
   const [orderSearch, setOrderSearch] = useState('');
   const [boardStatusFilter, setBoardStatusFilter] = useState<string>('ALL');
+
+  const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
+  const [pantryName, setPantryName] = useState('');
+  const [pantryCategory, setPantryCategory] = useState('Vegetables');
+  const [pantryQty, setPantryQty] = useState(10);
+  const [pantryUnit, setPantryUnit] = useState('kg');
+  const [pantryCost, setPantryCost] = useState(5000);
+  const [pantryReorder] = useState(2);
+  const [savingPantry, setSavingPantry] = useState(false);
 
   async function loadDashboardData() {
     const [postsRes, ordersRes, settingsRes, pantryRes, reviewsRes] = await Promise.all([
@@ -116,11 +114,6 @@ export default function ChefAdminPage() {
       fetch('/api/pantry'),
       fetch('/api/reviews'),
     ]);
-
-    if (reviewsRes.ok) {
-      const revData = await reviewsRes.json();
-      setReviews(revData.reviews || []);
-    }
 
     if (postsRes.ok) {
       const pData = await postsRes.json();
@@ -151,6 +144,10 @@ export default function ChefAdminPage() {
     if (pantryRes.ok) {
       const panData = await pantryRes.json();
       setPantryItems(panData.items || []);
+    }
+    if (reviewsRes.ok) {
+      const revData = await reviewsRes.json();
+      setReviews(revData.reviews || []);
     }
   }
 
@@ -309,16 +306,6 @@ export default function ChefAdminPage() {
     }
   }
 
-  async function handleDeleteReview(rev: ReviewItem) {
-    if (typeof window !== 'undefined' && !window.confirm(`Delete review from "${rev.customer_name}"?`)) return;
-    const res = await fetch('/api/reviews', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: rev.id }),
-    });
-    if (res.ok) await loadDashboardData();
-  }
-
   async function handleAdjustPantryStock(item: PantryItem, delta: number) {
     const nextQty = Math.max(0, Number(item.quantity) + delta);
     const res = await fetch('/api/pantry', {
@@ -343,6 +330,16 @@ export default function ChefAdminPage() {
     if (res.ok) await loadDashboardData();
   }
 
+  async function handleDeleteReview(rev: ReviewItem) {
+    if (typeof window !== 'undefined' && !window.confirm(`Delete review from "${rev.customer_name}"?`)) return;
+    const res = await fetch('/api/reviews', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: rev.id }),
+    });
+    if (res.ok) await loadDashboardData();
+  }
+
   async function handleSaveQuote(order: OrderItem) {
     const amount = Number(quoteInputs[order.id] || 0);
     if (amount <= 0) return;
@@ -362,7 +359,7 @@ export default function ChefAdminPage() {
       const payLink = `${siteOrigin}/?order=${generatedInv}`;
       const customerWa = formatUgPhone(order.customer_phone);
       const quoteMsg = encodeURIComponent(
-        `Hello ${order.customer_name}! Your quotation / invoice from *Chef's Table & Food Hub* is ready:\n\n• Invoice / Quote No: *${generatedInv}*\n• Details: ${order.items_summary}\n• Quoted Total: *${amount.toLocaleString()} UGX*\n\nTap here to review & pay online:\n${payLink}`
+        `Hello ${order.customer_name}! Your order/quotation from *Chef's Table & Food Hub* is accepted and ready for payment:\n\n• Invoice / Order No: *${generatedInv}*\n• Details: ${order.items_summary}\n• Total Due: *${amount.toLocaleString()} UGX*\n\nTap here to complete payment online so the kitchen can begin cooking:\n${payLink}`
       );
       window.open('https://wa.' + `me/${customerWa}?text=${quoteMsg}`, '_blank', 'noopener,noreferrer');
     }
@@ -383,7 +380,7 @@ export default function ChefAdminPage() {
     const receiptNo = order.receipt_no || 'CHF-RCPT-2027-001';
     const invoiceNo = order.invoice_no || order.order_ref;
     const receiptMsg = encodeURIComponent(
-      `*OFFICIAL PAYMENT RECEIPT*\n*Chef's Table & Food Hub*\n------------------------\n• Receipt No: *${receiptNo}*\n• Invoice Ref: *${invoiceNo}*\n• Date: ${dateStr}\n• Customer: ${order.customer_name}\n• Location: ${order.delivery_location}\n• Order: ${order.items_summary}\n• Amount Paid: *${Number(order.total_ugx).toLocaleString()} UGX*\n• Status: *PAID & CONFIRMED*\n------------------------\nThank you for ordering with us!`
+      `*OFFICIAL PAYMENT RECEIPT*\n*Chef's Table & Food Hub*\n------------------------\n• Receipt No: *${receiptNo}*\n• Invoice Ref: *${invoiceNo}*\n• Date: ${dateStr}\n• Customer: ${order.customer_name}\n• Location: ${order.delivery_location}\n• Order: ${order.items_summary}\n• Amount Paid: *${Number(order.total_ugx).toLocaleString()} UGX*\n• Status: *PAID & CONFIRMED*\n------------------------\nThank you for ordering with us! Your meal is now in the kitchen.`
     );
     return 'https://wa.' + `me/${customerWa}?text=${receiptMsg}`;
   }
@@ -394,7 +391,7 @@ export default function ChefAdminPage() {
     const payLink = `${siteOrigin}/?order=${docRef}`;
     const customerWa = formatUgPhone(order.customer_phone);
     const quoteMsg = encodeURIComponent(
-      `Hello ${order.customer_name}! Your quotation / invoice from *Chef's Table & Food Hub* is ready:\n\n• Invoice / Quote No: *${docRef}*\n• Details: ${order.items_summary}\n• Quoted Total: *${Number(order.total_ugx).toLocaleString()} UGX*\n\nTap here to review & pay online:\n${payLink}`
+      `Hello ${order.customer_name}! Your order (${docRef}) from *Chef's Table & Food Hub* has been accepted:\n\n• Details: ${order.items_summary}\n• Total Due: *${Number(order.total_ugx).toLocaleString()} UGX*\n\nPlease complete payment here so our kitchen can start preparing your meal:\n${payLink}`
     );
     return 'https://wa.' + `me/${customerWa}?text=${quoteMsg}`;
   }
@@ -421,40 +418,44 @@ export default function ChefAdminPage() {
       </main>
     );
   }
-  const isPaidOrder = (o: OrderItem) => o.payment_status === 'Paid' || ['paid', 'preparing', 'delivered'].includes(o.status);
+  const isPaidOrder = (o: OrderItem) =>
+    o.payment_status === 'Paid' || ['open', 'in_transit', 'paid', 'preparing', 'delivered'].includes(o.status);
 
-  const kitchenOrders = orders.filter((o) => !['delivered', 'cancelled', 'cancelled_by_client'].includes(o.status));
-  const inQueueCount = kitchenOrders.filter((o) => ['open', 'pending', 'awaiting_quote', 'quoted'].includes(o.status)).length;
+  // Only Paid / Open orders open a ticket in the Kitchen!
+  const kitchenOrders = orders.filter(
+    (o) => isPaidOrder(o) && !['delivered', 'cancelled', 'cancelled_by_client', 'flagged'].includes(o.status)
+  );
+  const inQueueCount = kitchenOrders.filter((o) => o.status === 'open' || o.status === 'paid').length;
   const cookingCount = kitchenOrders.filter((o) => o.status === 'preparing').length;
   const readyCount = kitchenOrders.filter((o) => o.status === 'in_transit').length;
 
   const visibleKitchenTickets = kitchenOrders.filter((o) => {
-    if (kitchenFilter === 'IN_QUEUE') return ['open', 'pending', 'awaiting_quote', 'quoted'].includes(o.status);
+    if (kitchenFilter === 'IN_QUEUE') return o.status === 'open' || o.status === 'paid';
     if (kitchenFilter === 'COOKING') return o.status === 'preparing';
     if (kitchenFilter === 'READY') return o.status === 'in_transit';
     return true;
   });
 
   const totalPaidRevenue = orders.filter(isPaidOrder).reduce((sum, o) => sum + Number(o.total_ugx || 0), 0);
-  const unpaidReceivables = orders.filter((o) => !isPaidOrder(o) && !['cancelled', 'cancelled_by_client'].includes(o.status)).reduce((sum, o) => sum + Number(o.total_ugx || 0), 0);
+  const unpaidReceivables = orders
+    .filter((o) => !isPaidOrder(o) && !['cancelled', 'cancelled_by_client'].includes(o.status))
+    .reduce((sum, o) => sum + Number(o.total_ugx || 0), 0);
 
   const filteredBoardOrders = orders.filter((o) => {
-    if (boardStatusFilter !== 'ALL' && o.status !== boardStatusFilter) return false;
+    if (boardStatusFilter === 'waiting' && !['waiting', 'pending', 'awaiting_quote', 'quoted'].includes(o.status)) return false;
+    if (boardStatusFilter === 'open' && !['open', 'preparing', 'paid'].includes(o.status)) return false;
+    if (boardStatusFilter !== 'ALL' && boardStatusFilter !== 'waiting' && boardStatusFilter !== 'open' && o.status !== boardStatusFilter) return false;
+
     const q = orderSearch.trim().toLowerCase();
     if (!q) return true;
-    return `${o.invoice_no || ''} ${o.receipt_no || ''} ${o.order_ref} ${o.customer_name} ${o.customer_phone} ${o.items_summary}`.toLowerCase().includes(q);
-  });
-
-  const ingredientCategories = ['Vegetables', 'Chicken', 'Beef', 'Fish', 'Pork', 'Lamb', 'Eggs', 'Cheese'];
-  const filteredDishes = dishes.filter((d) => {
-    if (storeIngredientFilter !== 'ALL' && (d.main_ingredient || '').toLowerCase() !== storeIngredientFilter.toLowerCase()) return false;
-    if (foodSearch.trim() && !`${d.title} ${d.category} ${d.cuisine || ''}`.toLowerCase().includes(foodSearch.toLowerCase())) return false;
-    return true;
+    return `${o.invoice_no || ''} ${o.receipt_no || ''} ${o.order_ref} ${o.customer_name} ${o.customer_phone} ${o.items_summary}`
+      .toLowerCase()
+      .includes(q);
   });
 
   return (
     <div className="min-h-screen bg-[#f5f6f8] text-slate-900 flex flex-col lg:flex-row">
-      {/* Left Sidebar Navigation (Spoonbill Style) */}
+      {/* Left Sidebar Navigation */}
       <aside className="w-full lg:w-64 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 flex flex-col justify-between shrink-0">
         <div className="space-y-6">
           <div className="flex items-center justify-between px-2">
@@ -477,6 +478,17 @@ export default function ChefAdminPage() {
 
             <button
               type="button"
+              onClick={() => setActiveScreen('ORDERS_BOARD')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+                activeScreen === 'ORDERS_BOARD' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <span>Orders Board</span>
+              <span className="bg-purple-100 text-purple-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full">{orders.length}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveScreen('KITCHEN')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
                 activeScreen === 'KITCHEN' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
@@ -484,17 +496,6 @@ export default function ChefAdminPage() {
             >
               <span>Orders in the Kitchen</span>
               <span className="bg-red-500 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full">{kitchenOrders.length}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveScreen('ORDERS_BOARD')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
-                activeScreen === 'ORDERS_BOARD' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <span>Orders Board</span>
-              <span className="bg-blue-100 text-blue-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full">{orders.length}</span>
             </button>
 
             <button
@@ -529,19 +530,6 @@ export default function ChefAdminPage() {
 
             <button
               type="button"
-              onClick={() => setActiveScreen('REVIEWS')}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
-                activeScreen === 'REVIEWS' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              <span>Client Reviews</span>
-              <span className="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
-                {reviews.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setActiveScreen('WEBSITE')}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
                 activeScreen === 'WEBSITE' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
@@ -552,6 +540,17 @@ export default function ChefAdminPage() {
                 <span className={`w-2 h-2 rounded-full ${websiteStatus === 'online' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
                 {websiteStatus === 'online' ? 'Online' : 'Paused'}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveScreen('REVIEWS')}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+                activeScreen === 'REVIEWS' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <span>Client Reviews</span>
+              <span className="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded-full">{reviews.length}</span>
             </button>
           </div>
         </div>
@@ -565,20 +564,20 @@ export default function ChefAdminPage() {
 
       {/* Main Workspace Area */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-        {/* SCREEN 1: ORDERS IN THE KITCHEN (Spoonbill KDS Style) */}
+        {/* SCREEN 1: ORDERS IN THE KITCHEN (Paid / Open Tickets Only) */}
         {activeScreen === 'KITCHEN' && (
           <div className="max-w-6xl mx-auto space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h1 className="text-2xl font-extrabold text-slate-900">Orders in the Kitchen</h1>
-                <p className="text-xs text-slate-500">{kitchenOrders.length} active kitchen tickets &bull; Live preparation queue</p>
+                <p className="text-xs text-slate-500">{kitchenOrders.length} paid kitchen tickets &bull; Unpaid orders wait on the Orders Board first</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {[
                   { key: 'ALL', label: `All Tickets (${kitchenOrders.length})` },
-                  { key: 'IN_QUEUE', label: `In Queue (${inQueueCount})` },
+                  { key: 'IN_QUEUE', label: `Open / Queue (${inQueueCount})` },
                   { key: 'COOKING', label: `Cooking (${cookingCount})` },
-                  { key: 'READY', label: `In Transit / Ready (${readyCount})` },
+                  { key: 'READY', label: `In Transit (${readyCount})` },
                 ].map((tab) => (
                   <button
                     key={tab.key}
@@ -596,9 +595,9 @@ export default function ChefAdminPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">In Queue</p>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600">Open / In Queue</p>
                 <p className="text-3xl font-extrabold text-slate-900 mt-1">{inQueueCount}</p>
-                <p className="text-xs text-slate-500 mt-1">New &amp; open orders awaiting prep</p>
+                <p className="text-xs text-slate-500 mt-1">Paid tickets ready to start cooking</p>
               </div>
               <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-600">Cooking Now</p>
@@ -606,7 +605,7 @@ export default function ChefAdminPage() {
                 <p className="text-xs text-slate-500 mt-1">Active on stove &amp; plating</p>
               </div>
               <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">Ready / In Transit</p>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600">In Transit</p>
                 <p className="text-3xl font-extrabold text-slate-900 mt-1">{readyCount}</p>
                 <p className="text-xs text-slate-500 mt-1">Dispatched for customer delivery</p>
               </div>
@@ -614,7 +613,7 @@ export default function ChefAdminPage() {
 
             {visibleKitchenTickets.length === 0 ? (
               <div className="bg-white rounded-2xl p-10 border border-slate-200 text-center text-sm text-slate-500">
-                No active kitchen tickets in this filter.
+                No paid kitchen tickets right now. Accept waiting orders on the <strong>Orders Board</strong> and mark them <strong>Paid</strong> to open tickets here.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -627,7 +626,7 @@ export default function ChefAdminPage() {
                     <div
                       key={order.id}
                       className={`bg-white rounded-2xl border-2 p-5 shadow-2xs flex flex-col justify-between space-y-4 ${
-                        isReady ? 'border-emerald-400' : isCooking ? 'border-amber-400' : 'border-slate-200'
+                        isReady ? 'border-emerald-400' : isCooking ? 'border-amber-400' : 'border-blue-300'
                       }`}
                     >
                       <div className="space-y-3">
@@ -647,7 +646,7 @@ export default function ChefAdminPage() {
                                 : 'bg-blue-100 text-blue-800'
                             }`}
                           >
-                            {isReady ? 'In Transit' : isCooking ? 'Cooking' : 'New Ticket'}
+                            {isReady ? 'In Transit' : isCooking ? 'Cooking' : 'Open Ticket'}
                           </span>
                         </div>
 
@@ -660,9 +659,7 @@ export default function ChefAdminPage() {
                       </div>
 
                       <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <span className={`text-xs font-bold ${isPaidOrder(order) ? 'text-emerald-600' : 'text-amber-600'}`}>
-                          {isPaidOrder(order) ? '● Paid' : '● Not Paid'}
-                        </span>
+                        <span className="text-xs font-bold text-emerald-600">● Paid</span>
 
                         {!isCooking && !isReady && (
                           <button
@@ -679,7 +676,7 @@ export default function ChefAdminPage() {
                             onClick={() => handleOrderUpdate(order.id, { status: 'in_transit' })}
                             className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition"
                           >
-                            Mark Ready / Dispatch
+                            Dispatch (In Transit)
                           </button>
                         )}
                         {isReady && (
@@ -688,7 +685,7 @@ export default function ChefAdminPage() {
                             onClick={() => handleOrderUpdate(order.id, { status: 'delivered' })}
                             className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition"
                           >
-                            Complete Delivery
+                            Mark Delivered
                           </button>
                         )}
                       </div>
@@ -700,7 +697,7 @@ export default function ChefAdminPage() {
           </div>
         )}
 
-        {/* SCREEN 2: FINANCE / ACCOUNTS (Dark Executive Revenue + Invoicing & Receipting) */}
+        {/* SCREEN 2: FINANCE / ACCOUNTS */}
         {activeScreen === 'FINANCE' && (
           <div className="max-w-6xl mx-auto space-y-6">
             <div className="bg-[#0d0f12] text-white rounded-3xl p-6 sm:p-8 shadow-lg space-y-6">
@@ -736,7 +733,6 @@ export default function ChefAdminPage() {
               </div>
             </div>
 
-            {/* Invoicing & Receipting Stream */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
               <h2 className="text-lg font-extrabold text-slate-900">Invoicing &amp; Receipting Ledger</h2>
               <div className="divide-y divide-slate-200">
@@ -781,7 +777,7 @@ export default function ChefAdminPage() {
                         {!isPaidOrder(order) && Number(order.total_ugx) > 0 && (
                           <button
                             type="button"
-                            onClick={() => handleOrderUpdate(order.id, { payment_status: 'Paid', status: 'open' })}
+                            onClick={() => handleOrderUpdate(order.id, { payment_status: 'Paid' })}
                             className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg"
                           >
                             Confirm Paid &amp; Receipt
@@ -812,16 +808,16 @@ export default function ChefAdminPage() {
             </div>
           </div>
         )}
-        {/* SCREEN 3: ORDERS BOARD */}
+        {/* SCREEN 3: ORDERS BOARD (Editable Order Action & Payment Status; Read-Only Auto Order Status) */}
         {activeScreen === 'ORDERS_BOARD' && (
           <div className="max-w-6xl mx-auto space-y-6">
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               {[
                 { key: 'ALL', label: 'All Orders', count: orders.length, dot: 'bg-slate-600' },
-                { key: 'open', label: 'Open', count: orders.filter((o) => o.status === 'open' || o.status === 'pending').length, dot: 'bg-blue-600' },
+                { key: 'waiting', label: 'Waiting', count: orders.filter((o) => ['waiting', 'pending', 'awaiting_quote', 'quoted'].includes(o.status)).length, dot: 'bg-purple-600' },
+                { key: 'open', label: 'Open (Paid)', count: orders.filter((o) => ['open', 'preparing', 'paid'].includes(o.status)).length, dot: 'bg-blue-600' },
                 { key: 'in_transit', label: 'In Transit', count: orders.filter((o) => o.status === 'in_transit').length, dot: 'bg-amber-500' },
                 { key: 'delivered', label: 'Delivered', count: orders.filter((o) => o.status === 'delivered').length, dot: 'bg-emerald-500' },
-                { key: 'flagged', label: 'Flagged', count: orders.filter((o) => o.status === 'flagged').length, dot: 'bg-red-500' },
               ].map((stat) => (
                 <button
                   key={stat.key}
@@ -842,10 +838,13 @@ export default function ChefAdminPage() {
 
             <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
               <div className="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h2 className="text-lg font-extrabold text-slate-900">Orders Board</h2>
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900">Orders Board</h2>
+                  <p className="text-xs text-slate-500">Select Accept to query client payment; marking Paid automatically changes status from Waiting to Open</p>
+                </div>
                 <input
                   type="text"
-                  placeholder="Search receipt #, client name..."
+                  placeholder="Search order #, client name..."
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
                   className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs w-full sm:w-64"
@@ -859,6 +858,7 @@ export default function ChefAdminPage() {
                       <th className="py-3.5 px-4">Order # (Receipt)</th>
                       <th className="py-3.5 px-4">Client Name</th>
                       <th className="py-3.5 px-4">Order Date</th>
+                      <th className="py-3.5 px-4">Order Action</th>
                       <th className="py-3.5 px-4">Order Status</th>
                       <th className="py-3.5 px-4">Payment Status</th>
                       <th className="py-3.5 px-4 text-right">Total Value (UGX)</th>
@@ -869,6 +869,32 @@ export default function ChefAdminPage() {
                       const displayOrderNo = order.receipt_no || order.invoice_no || `#${order.order_ref}`;
                       const paid = isPaidOrder(order);
                       const dateStr = new Date(order.created_at).toLocaleDateString('en-GB');
+                      const isCancelled = order.status === 'cancelled' || order.status === 'cancelled_by_client';
+                      const isAccepted =
+                        paid || ['quoted', 'open', 'preparing', 'in_transit', 'delivered'].includes(order.status);
+
+                      const statusLabel = isCancelled
+                        ? 'Cancelled'
+                        : order.status === 'flagged'
+                        ? 'Flagged'
+                        : order.status === 'delivered'
+                        ? 'Delivered'
+                        : order.status === 'in_transit'
+                        ? 'In Transit'
+                        : paid
+                        ? 'Open'
+                        : 'Waiting';
+
+                      const statusStyle =
+                        isCancelled || order.status === 'flagged'
+                          ? 'bg-red-50 text-red-700 border-red-200'
+                          : order.status === 'delivered'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : order.status === 'in_transit'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : paid
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-purple-50 text-purple-700 border-purple-200';
 
                       return (
                         <tr key={order.id} className="hover:bg-slate-50/80">
@@ -878,27 +904,40 @@ export default function ChefAdminPage() {
                             <span className="block text-[11px] font-normal text-slate-400">{order.customer_phone}</span>
                           </td>
                           <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">{dateStr}</td>
+
+                          {/* Editable Order Action */}
                           <td className="py-3.5 px-4">
                             <select
-                              value={['open', 'in_transit', 'delivered', 'cancelled', 'flagged'].includes(order.status) ? order.status : 'open'}
-                              onChange={(e) => handleOrderUpdate(order.id, { status: e.target.value })}
-                              className={`rounded-full px-3 py-1 font-bold border text-[11px] ${
-                                order.status === 'delivered'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : order.status === 'in_transit'
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                  : order.status === 'flagged' || order.status === 'cancelled' || order.status === 'cancelled_by_client'
-                                  ? 'bg-red-50 text-red-700 border-red-200'
-                                  : 'bg-blue-50 text-blue-700 border-blue-200'
-                              }`}
+                              value={isCancelled ? 'CANCEL' : isAccepted ? 'ACCEPT' : 'PENDING'}
+                              onChange={async (e) => {
+                                const action = e.target.value;
+                                if (action === 'CANCEL') {
+                                  await handleOrderUpdate(order.id, { status: 'cancelled' });
+                                } else if (action === 'ACCEPT') {
+                                  if (Number(order.total_ugx) <= 0) {
+                                    setActiveScreen('FINANCE');
+                                    return;
+                                  }
+                                  await handleOrderUpdate(order.id, { status: 'quoted' });
+                                  window.open(getQuoteWhatsappUrl(order), '_blank', 'noopener,noreferrer');
+                                }
+                              }}
+                              className="rounded-lg px-2.5 py-1 font-bold border border-slate-300 bg-white text-[11px]"
                             >
-                              <option value="open">● Open</option>
-                              <option value="in_transit">● In Transit</option>
-                              <option value="delivered">● Delivered</option>
-                              <option value="cancelled">● Cancelled</option>
-                              <option value="flagged">● Flagged</option>
+                              <option value="PENDING">Select Action...</option>
+                              <option value="ACCEPT">✓ Accept (Query Payment)</option>
+                              <option value="CANCEL">✕ Cancel Order</option>
                             </select>
                           </td>
+
+                          {/* Read-Only Auto-Updated Order Status */}
+                          <td className="py-3.5 px-4">
+                            <span className={`inline-block rounded-full px-3 py-1 font-bold border text-[11px] ${statusStyle}`}>
+                              ● {statusLabel}
+                            </span>
+                          </td>
+
+                          {/* Editable Payment Status */}
                           <td className="py-3.5 px-4">
                             <select
                               value={paid ? 'Paid' : 'Not Paid'}
@@ -909,12 +948,13 @@ export default function ChefAdminPage() {
                                   : 'bg-amber-50 text-amber-700 border-amber-200'
                               }`}
                             >
-                              <option value="Paid">● Paid</option>
                               <option value="Not Paid">● Not Paid</option>
+                              <option value="Paid">● Paid</option>
                             </select>
                           </td>
+
                           <td className="py-3.5 px-4 text-right font-extrabold text-slate-900 whitespace-nowrap">
-                            {Number(order.total_ugx) > 0 ? `${Number(order.total_ugx).toLocaleString()} UGX` : 'Awaiting Quote'}
+                            {Number(order.total_ugx) > 0 ? `${Number(order.total_ugx).toLocaleString()} UGX` : 'Waiting'}
                           </td>
                         </tr>
                       );
@@ -925,8 +965,7 @@ export default function ChefAdminPage() {
             </div>
           </div>
         )}
-
-        {/* SCREEN 4: FOOD MANAGEMENT (Tab 1: Chef's Pantry / Food Store | Tab 2: Menu Entries) */}
+        {/* SCREEN 4: FOOD MANAGEMENT (Chef's Pantry + Menu Entries) */}
         {activeScreen === 'FOOD_MGMT' && (
           <div className="max-w-6xl mx-auto space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -958,17 +997,12 @@ export default function ChefAdminPage() {
             </div>
 
             {foodSubTab === 'FOOD_STORE' ? (
-              /* TAB 1: CHEF'S PANTRY — COST & SUPPLY INVENTORY */
               <div className="space-y-6">
-                {/* Pantry Valuation & Low Stock Summary Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="bg-slate-950 text-white rounded-2xl p-5 border-b-4 border-amber-500 shadow-2xs">
                     <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">Total Pantry Stock Value</p>
                     <p className="text-2xl font-extrabold mt-1">
-                      {pantryItems
-                        .reduce((sum, i) => sum + Number(i.quantity) * Number(i.unit_cost_ugx), 0)
-                        .toLocaleString()}{' '}
-                      UGX
+                      {pantryItems.reduce((sum, i) => sum + Number(i.quantity) * Number(i.unit_cost_ugx), 0).toLocaleString()} UGX
                     </p>
                   </div>
                   <div className="bg-white rounded-2xl p-5 border border-slate-200 border-b-4 border-b-emerald-500 shadow-2xs">
@@ -985,15 +1019,12 @@ export default function ChefAdminPage() {
                   </div>
                 </div>
 
-                {/* Add Ingredient / Supply to Pantry Form */}
                 <form onSubmit={handleAddPantryItem} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
-                    + Record Pantry Stock / Ingredient Purchase
-                  </h2>
+                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">+ Record Pantry Stock / Ingredient Purchase</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                     <input
                       type="text"
-                      placeholder="Ingredient (e.g. Chicken Breast, Basmati Rice) *"
+                      placeholder="Ingredient (e.g. Chicken Breast, Rice) *"
                       value={pantryName}
                       onChange={(e) => setPantryName(e.target.value)}
                       className="lg:col-span-2 border border-slate-300 rounded-xl px-3 py-2 text-xs"
@@ -1016,7 +1047,6 @@ export default function ChefAdminPage() {
                         type="number"
                         step="0.5"
                         min={0}
-                        placeholder="Qty"
                         value={pantryQty}
                         onChange={(e) => setPantryQty(Number(e.target.value))}
                         className="w-20 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold"
@@ -1044,17 +1074,12 @@ export default function ChefAdminPage() {
                       className="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold"
                       required
                     />
-                    <button
-                      type="submit"
-                      disabled={savingPantry}
-                      className="bg-slate-900 hover:bg-amber-600 text-white font-bold text-xs px-4 py-2 rounded-xl transition"
-                    >
+                    <button type="submit" disabled={savingPantry} className="bg-slate-900 hover:bg-amber-600 text-white font-bold text-xs px-4 py-2 rounded-xl transition">
                       {savingPantry ? 'Adding...' : 'Add to Pantry'}
                     </button>
                   </div>
                 </form>
 
-                {/* Category Filter Pills + Search */}
                 <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-2">
                     {['ALL', 'Vegetables', 'Meat & Poultry', 'Fish & Seafood', 'Dairy & Eggs', 'Grains & Dry Store', 'Spices & Oils'].map((cat) => (
@@ -1063,9 +1088,7 @@ export default function ChefAdminPage() {
                         type="button"
                         onClick={() => setStoreIngredientFilter(cat)}
                         className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
-                          storeIngredientFilter === cat
-                            ? 'bg-amber-600 text-white border-amber-600'
-                            : 'bg-white text-slate-600 border-slate-200 hover:border-amber-400'
+                          storeIngredientFilter === cat ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-600 border-slate-200 hover:border-amber-400'
                         }`}
                       >
                         {cat === 'ALL' ? 'All Pantry Supplies' : cat}
@@ -1081,7 +1104,6 @@ export default function ChefAdminPage() {
                   />
                 </div>
 
-                {/* Pantry Inventory Ledger Table */}
                 <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
@@ -1112,48 +1134,18 @@ export default function ChefAdminPage() {
                               <tr key={item.id} className="hover:bg-slate-50/80">
                                 <td className="py-3.5 px-4 font-extrabold text-slate-900">{item.name}</td>
                                 <td className="py-3.5 px-4 text-slate-600">{item.category}</td>
-                                <td className="py-3.5 px-4 font-extrabold text-slate-900">
-                                  {qty} {item.unit}
-                                </td>
-                                <td className="py-3.5 px-4 text-slate-700">
-                                  {Number(item.unit_cost_ugx).toLocaleString()} UGX / {item.unit}
-                                </td>
-                                <td className="py-3.5 px-4 font-extrabold text-slate-900">
-                                  {totalVal.toLocaleString()} UGX
-                                </td>
+                                <td className="py-3.5 px-4 font-extrabold text-slate-900">{qty} {item.unit}</td>
+                                <td className="py-3.5 px-4 text-slate-700">{Number(item.unit_cost_ugx).toLocaleString()} UGX / {item.unit}</td>
+                                <td className="py-3.5 px-4 font-extrabold text-slate-900">{totalVal.toLocaleString()} UGX</td>
                                 <td className="py-3.5 px-4">
-                                  <span
-                                    className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
-                                      isLow ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
-                                    }`}
-                                  >
+                                  <span className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${isLow ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>
                                     {isLow ? '● Low Stock' : '● In Stock'}
                                   </span>
                                 </td>
                                 <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleAdjustPantryStock(item, -1)}
-                                    className="px-2.5 py-1 rounded-lg border border-slate-300 font-bold hover:bg-slate-100"
-                                    title="Use 1 unit"
-                                  >
-                                    -1
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleAdjustPantryStock(item, 1)}
-                                    className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-amber-600"
-                                    title="Restock 1 unit"
-                                  >
-                                    +1
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeletePantryItem(item)}
-                                    className="px-2 py-1 rounded-lg text-red-600 hover:bg-red-50 font-bold"
-                                  >
-                                    &times;
-                                  </button>
+                                  <button type="button" onClick={() => handleAdjustPantryStock(item, -1)} className="px-2.5 py-1 rounded-lg border border-slate-300 font-bold hover:bg-slate-100">-1</button>
+                                  <button type="button" onClick={() => handleAdjustPantryStock(item, 1)} className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-amber-600">+1</button>
+                                  <button type="button" onClick={() => handleDeletePantryItem(item)} className="px-2 py-1 rounded-lg text-red-600 hover:bg-red-50 font-bold">&times;</button>
                                 </td>
                               </tr>
                             );
@@ -1164,7 +1156,6 @@ export default function ChefAdminPage() {
                 </div>
               </div>
             ) : (
-              /* TAB 2: MENU ENTRIES (Add New Dish + Manage Live Dishes) */
               <div className="space-y-6">
                 <form onSubmit={handleAddDish} className="bg-white p-6 rounded-2xl shadow-2xs border border-slate-200 space-y-4">
                   <h2 className="text-lg font-bold">Publish New Menu Entry</h2>
@@ -1264,7 +1255,6 @@ export default function ChefAdminPage() {
                   {message && <p className="text-sm font-semibold text-emerald-700">{message}</p>}
                 </form>
 
-                {/* Active Menu Entries List */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                   {dishes.map((dish) => (
                     <div key={dish.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs flex flex-col justify-between">
@@ -1375,7 +1365,7 @@ export default function ChefAdminPage() {
               <div>
                 <h1 className="text-xl font-extrabold text-slate-900">Client Reviews &amp; Testimonials ({reviews.length})</h1>
                 <p className="text-xs text-slate-500">
-                  Read feedback submitted by diners on the live site and remove any spam comments
+                  Read timestamped feedback submitted by diners on the live site and remove any spam comments
                 </p>
               </div>
               <button
@@ -1401,7 +1391,10 @@ export default function ChefAdminPage() {
                           {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
                         </span>
                         <span className="text-[11px] text-slate-400">
-                          {new Date(rev.created_at).toLocaleDateString('en-GB')}
+                          {new Date(rev.created_at).toLocaleString('en-UG', {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          })}
                         </span>
                       </div>
                       <p className="text-sm text-slate-700 italic">&ldquo;{rev.comment}&rdquo;</p>
