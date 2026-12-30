@@ -104,7 +104,6 @@ export default function ChefAdminPage() {
   const [dishes, setDishes] = useState<DishItem[]>([]);
   const [priceEdits, setPriceEdits] = useState<Record<number, string>>({});
   const [orders, setOrders] = useState<OrderItem[]>([]);
-  const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [quoteInputs, setQuoteInputs] = useState<Record<number, string>>({});
   const [orderSearch, setOrderSearch] = useState('');
   const [boardStatusFilter, setBoardStatusFilter] = useState<string>('ALL');
