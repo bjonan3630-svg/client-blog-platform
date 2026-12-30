@@ -14,6 +14,20 @@ export default async function HomePage() {
   let dbError = '';
 
   try {
+    // Ensure columns and reviews table exist automatically
+    await sql`ALTER TABLE posts ADD COLUMN IF NOT EXISTS prep_time TEXT DEFAULT '45 mins'`;
+    await sql`ALTER TABLE posts ADD COLUMN IF NOT EXISTS servings TEXT DEFAULT 'Serves 2'`;
+    await sql`
+      CREATE TABLE IF NOT EXISTS reviews (
+        id SERIAL PRIMARY KEY,
+        receipt_no TEXT NOT NULL DEFAULT 'PUBLIC',
+        customer_name TEXT NOT NULL,
+        rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+        comment TEXT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `;
+
     const rows = await sql`
       SELECT id, title, slug, excerpt, content, category, meal_type, cuisine, main_ingredient,
              prep_time, servings, cover_image_url, video_url, price_ugx
