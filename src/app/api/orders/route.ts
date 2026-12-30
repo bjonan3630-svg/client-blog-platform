@@ -239,9 +239,10 @@ export async function PATCH(req: Request) {
   }
 
   try {
-    const { id, status, total_ugx } = await req.json();
+    await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'Not Paid'`;
+    const { id, status, payment_status, total_ugx } = await req.json();
     const existingRows = await sql`
-      SELECT id, invoice_no, receipt_no, status FROM orders WHERE id = ${Number(id)} LIMIT 1
+      SELECT id, invoice_no, receipt_no, status, payment_status FROM orders WHERE id = ${Number(id)} LIMIT 1
     `;
     const existing = existingRows[0];
     if (!existing) {
@@ -250,43 +251,39 @@ export async function PATCH(req: Request) {
 
     let invoiceNo = existing.invoice_no;
     let receiptNo = existing.receipt_no;
+    let nextStatus = status !== undefined ? status : existing.status;
+    let nextPayStatus = payment_status !== undefined ? payment_status : (existing.payment_status || 'Not Paid');
 
-    // Auto-generate sequential invoice/quotation number when quote price is entered
     if (total_ugx !== undefined && Number(total_ugx) > 0) {
-      if (!invoiceNo) {
-        invoiceNo = await generateNextInvoiceNo();
-      }
-      const nextStatus = status || 'quoted';
-      if ((nextStatus === 'paid' || nextStatus === 'preparing' || nextStatus === 'delivered') && !receiptNo) {
-        receiptNo = await generateNextReceiptNo();
-      }
+      if (!invoiceNo) invoiceNo = await generateNextInvoiceNo();
+      if (!status) nextStatus = 'quoted';
       await sql`
         UPDATE orders
         SET total_ugx = ${Number(total_ugx)},
             status = ${nextStatus},
             invoice_no = ${invoiceNo},
-            receipt_no = ${receiptNo}
+            receipt_no = ${receiptNo},
+            payment_status = ${nextPayStatus}
         WHERE id = ${Number(id)}
       `;
       return NextResponse.json({ success: true, invoice_no: invoiceNo, receipt_no: receiptNo });
     }
 
-    // Auto-generate sequential receipt number when status changes to paid/preparing/delivered
-    if (status) {
-      if ((status === 'paid' || status === 'preparing' || status === 'delivered') && !receiptNo) {
-        receiptNo = await generateNextReceiptNo();
-      }
-      if ((status === 'paid' || status === 'preparing' || status === 'delivered') && !invoiceNo) {
-        invoiceNo = await generateNextInvoiceNo();
-      }
-      await sql`
-        UPDATE orders
-        SET status = ${status},
-            invoice_no = ${invoiceNo},
-            receipt_no = ${receiptNo}
-        WHERE id = ${Number(id)}
-      `;
+    if (nextPayStatus === 'Paid' || nextStatus === 'paid') {
+      nextPayStatus = 'Paid';
+      if (!receiptNo) receiptNo = await generateNextReceiptNo();
+      if (!invoiceNo) invoiceNo = await generateNextInvoiceNo();
+      if (nextStatus === 'paid') nextStatus = 'open';
     }
+
+    await sql`
+      UPDATE orders
+      SET status = ${nextStatus},
+          payment_status = ${nextPayStatus},
+          invoice_no = ${invoiceNo},
+          receipt_no = ${receiptNo}
+      WHERE id = ${Number(id)}
+    `;
 
     return NextResponse.json({ success: true, invoice_no: invoiceNo, receipt_no: receiptNo });
   } catch {
