@@ -41,7 +41,7 @@ interface TrackedOrder {
 
 const MEAL_OPTIONS = ['Breakfast', 'Lunch', 'Dinner', 'Appetizers', 'Desserts', 'Snacks'];
 const CUISINE_OPTIONS = ['Mediterranean', 'Intercontinental', 'Asian', 'African'];
-const INGREDIENT_OPTIONS = ['Chicken', 'Beef', 'Fish', 'Pork', 'Lamb', 'Eggs', 'Cheese'];
+const INGREDIENT_OPTIONS = ['Chicken', 'Beef', 'Fish', 'Pork', 'Lamb', 'Eggs', 'Cheese', 'Vegetables'];
 
 export default function MenuOrderHub({
   dishes,

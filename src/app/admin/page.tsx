@@ -584,6 +584,7 @@ export default function ChefAdminPage() {
                 <option value="Lamb">Lamb</option>
                 <option value="Eggs">Eggs</option>
                 <option value="Cheese">Cheese</option>
+                <option value="Vegetables">Vegetables</option>
               </select>
             </div>
           </div>
