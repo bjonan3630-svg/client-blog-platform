@@ -33,6 +33,17 @@ interface OrderItem {
   created_at: string;
 }
 
+interface PantryItem {
+  id: number;
+  name: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  unit_cost_ugx: number;
+  reorder_level: number;
+  updated_at: string;
+}
+
 type AdminScreen = 'KITCHEN' | 'FINANCE' | 'ORDERS_BOARD' | 'FOOD_MGMT' | 'WEBSITE';
 
 function formatUgPhone(phone: string) {
@@ -53,6 +64,14 @@ export default function ChefAdminPage() {
   const [foodSubTab, setFoodSubTab] = useState<'FOOD_STORE' | 'MENU_ENTRIES'>('FOOD_STORE');
   const [storeIngredientFilter, setStoreIngredientFilter] = useState<string>('ALL');
   const [foodSearch, setFoodSearch] = useState('');
+  const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
+  const [pantryName, setPantryName] = useState('');
+  const [pantryCategory, setPantryCategory] = useState('Vegetables');
+  const [pantryQty, setPantryQty] = useState(10);
+  const [pantryUnit, setPantryUnit] = useState('kg');
+  const [pantryCost, setPantryCost] = useState(5000);
+  const [pantryReorder, setPantryReorder] = useState(2);
+  const [savingPantry, setSavingPantry] = useState(false);
   const [websiteStatus, setWebsiteStatus] = useState<'online' | 'paused'>('online');
 
   // Add Dish Form States
@@ -81,10 +100,11 @@ export default function ChefAdminPage() {
   const [boardStatusFilter, setBoardStatusFilter] = useState<string>('ALL');
 
   async function loadDashboardData() {
-    const [postsRes, ordersRes, settingsRes] = await Promise.all([
+    const [postsRes, ordersRes, settingsRes, pantryRes] = await Promise.all([
       fetch('/api/posts'),
       fetch('/api/orders'),
       fetch('/api/settings'),
+      fetch('/api/pantry'),
     ]);
 
     if (postsRes.ok) {
@@ -112,6 +132,10 @@ export default function ChefAdminPage() {
       if (sData.website_status === 'paused' || sData.website_status === 'online') {
         setWebsiteStatus(sData.website_status);
       }
+    }
+    if (pantryRes.ok) {
+      const panData = await pantryRes.json();
+      setPantryItems(panData.items || []);
     }
   }
 
@@ -243,6 +267,53 @@ export default function ChefAdminPage() {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: dish.id }),
+    });
+    if (res.ok) await loadDashboardData();
+  }
+
+  async function handleAddPantryItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pantryName.trim()) return;
+    setSavingPantry(true);
+    const res = await fetch('/api/pantry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: pantryName,
+        category: pantryCategory,
+        quantity: Number(pantryQty),
+        unit: pantryUnit,
+        unit_cost_ugx: Number(pantryCost),
+        reorder_level: Number(pantryReorder),
+      }),
+    });
+    setSavingPantry(false);
+    if (res.ok) {
+      setPantryName('');
+      await loadDashboardData();
+    }
+  }
+
+  async function handleAdjustPantryStock(item: PantryItem, delta: number) {
+    const nextQty = Math.max(0, Number(item.quantity) + delta);
+    const res = await fetch('/api/pantry', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: item.id,
+        quantity: nextQty,
+        unit_cost_ugx: item.unit_cost_ugx,
+      }),
+    });
+    if (res.ok) await loadDashboardData();
+  }
+
+  async function handleDeletePantryItem(item: PantryItem) {
+    if (typeof window !== 'undefined' && !window.confirm(`Remove "${item.name}" from pantry?`)) return;
+    const res = await fetch('/api/pantry', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: item.id }),
     });
     if (res.ok) await loadDashboardData();
   }
@@ -816,16 +887,17 @@ export default function ChefAdminPage() {
             </div>
           </div>
         )}
-        {/* SCREEN 4: FOOD MANAGEMENT (Food Store Tab + Menu Entries Tab) */}
+        
+        {/* SCREEN 4: FOOD MANAGEMENT (Tab 1: Chef's Pantry / Food Store | Tab 2: Menu Entries) */}
         {activeScreen === 'FOOD_MGMT' && (
           <div className="max-w-6xl mx-auto space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-extrabold text-slate-900">Food Management</h1>
-                <p className="text-xs text-slate-500">Visual food store catalog &amp; new menu entry publisher</p>
+                <p className="text-xs text-slate-500">Chef&apos;s Pantry stock &amp; ingredient costs + live customer menu entries</p>
               </div>
 
-              <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200">
+              <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs">
                 <button
                   type="button"
                   onClick={() => setFoodSubTab('FOOD_STORE')}
@@ -833,7 +905,7 @@ export default function ChefAdminPage() {
                     foodSubTab === 'FOOD_STORE' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  Food Store ({dishes.length})
+                  Food Store / Pantry ({pantryItems.length})
                 </button>
                 <button
                   type="button"
@@ -842,59 +914,321 @@ export default function ChefAdminPage() {
                     foodSubTab === 'MENU_ENTRIES' ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
-                  + Menu Entries
+                  Menu Entries ({dishes.length})
                 </button>
               </div>
             </div>
 
             {foodSubTab === 'FOOD_STORE' ? (
+              /* TAB 1: CHEF'S PANTRY — COST & SUPPLY INVENTORY */
               <div className="space-y-6">
+                {/* Pantry Valuation & Low Stock Summary Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="bg-slate-950 text-white rounded-2xl p-5 border-b-4 border-amber-500 shadow-2xs">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">Total Pantry Stock Value</p>
+                    <p className="text-2xl font-extrabold mt-1">
+                      {pantryItems
+                        .reduce((sum, i) => sum + Number(i.quantity) * Number(i.unit_cost_ugx), 0)
+                        .toLocaleString()}{' '}
+                      UGX
+                    </p>
+                  </div>
+                  <div className="bg-white rounded-2xl p-5 border border-slate-200 border-b-4 border-b-emerald-500 shadow-2xs">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700">In-Stock Ingredients</p>
+                    <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                      {pantryItems.filter((i) => Number(i.quantity) > Number(i.reorder_level)).length} Items
+                    </p>
+                  </div>
+                  <div className="bg-white rounded-2xl p-5 border border-slate-200 border-b-4 border-b-red-500 shadow-2xs">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-red-600">Low Stock / Restock Alerts</p>
+                    <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                      {pantryItems.filter((i) => Number(i.quantity) <= Number(i.reorder_level)).length} Alert{pantryItems.filter((i) => Number(i.quantity) <= Number(i.reorder_level)).length === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Add Ingredient / Supply to Pantry Form */}
+                <form onSubmit={handleAddPantryItem} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
+                  <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
+                    + Record Pantry Stock / Ingredient Purchase
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                    <input
+                      type="text"
+                      placeholder="Ingredient (e.g. Chicken Breast, Basmati Rice) *"
+                      value={pantryName}
+                      onChange={(e) => setPantryName(e.target.value)}
+                      className="lg:col-span-2 border border-slate-300 rounded-xl px-3 py-2 text-xs"
+                      required
+                    />
+                    <select
+                      value={pantryCategory}
+                      onChange={(e) => setPantryCategory(e.target.value)}
+                      className="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white font-semibold"
+                    >
+                      <option value="Vegetables">Vegetables</option>
+                      <option value="Meat & Poultry">Meat &amp; Poultry</option>
+                      <option value="Fish & Seafood">Fish &amp; Seafood</option>
+                      <option value="Dairy & Eggs">Dairy &amp; Eggs</option>
+                      <option value="Grains & Dry Store">Grains &amp; Dry Store</option>
+                      <option value="Spices & Oils">Spices &amp; Oils</option>
+                    </select>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        placeholder="Qty"
+                        value={pantryQty}
+                        onChange={(e) => setPantryQty(Number(e.target.value))}
+                        className="w-20 border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-bold"
+                        required
+                      />
+                      <select
+                        value={pantryUnit}
+                        onChange={(e) => setPantryUnit(e.target.value)}
+                        className="flex-1 border border-slate-300 rounded-xl px-2 py-2 text-xs bg-white"
+                      >
+                        <option value="kg">kg</option>
+                        <option value="liters">liters</option>
+                        <option value="trays">trays</option>
+                        <option value="pcs">pcs</option>
+                        <option value="bunches">bunches</option>
+                      </select>
+                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      placeholder="Unit Cost (UGX)"
+                      value={pantryCost}
+                      onChange={(e) => setPantryCost(Number(e.target.value))}
+                      className="border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingPantry}
+                      className="bg-slate-900 hover:bg-amber-600 text-white font-bold text-xs px-4 py-2 rounded-xl transition"
+                    >
+                      {savingPantry ? 'Adding...' : 'Add to Pantry'}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Category Filter Pills + Search */}
                 <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setStoreIngredientFilter('ALL')}
-                      className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
-                        storeIngredientFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      All Items
-                    </button>
-                    {ingredientCategories.map((cat) => (
+                    {['ALL', 'Vegetables', 'Meat & Poultry', 'Fish & Seafood', 'Dairy & Eggs', 'Grains & Dry Store', 'Spices & Oils'].map((cat) => (
                       <button
                         key={cat}
                         type="button"
                         onClick={() => setStoreIngredientFilter(cat)}
                         className={`px-3 py-1.5 rounded-full text-xs font-bold border ${
-                          storeIngredientFilter === cat ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-600 border-slate-200 hover:border-amber-400'
+                          storeIngredientFilter === cat
+                            ? 'bg-amber-600 text-white border-amber-600'
+                            : 'bg-white text-slate-600 border-slate-200 hover:border-amber-400'
                         }`}
                       >
-                        {cat}
+                        {cat === 'ALL' ? 'All Pantry Supplies' : cat}
                       </button>
                     ))}
                   </div>
                   <input
                     type="text"
-                    placeholder="Search dish..."
+                    placeholder="Search pantry item..."
                     value={foodSearch}
                     onChange={(e) => setFoodSearch(e.target.value)}
                     className="border border-slate-300 rounded-xl px-3.5 py-1.5 text-xs w-full md:w-56"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setFoodSubTab('MENU_ENTRIES')}
-                    className="min-h-64 rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50/40 hover:bg-amber-50 flex flex-col items-center justify-center p-6 text-center transition"
-                  >
-                    <span className="w-12 h-12 rounded-full border-2 border-amber-600 text-amber-700 text-2xl font-bold flex items-center justify-center mb-2">
-                      +
-                    </span>
-                    <span className="text-xs font-extrabold text-amber-900">Add New Dish to Store</span>
-                  </button>
+                {/* Pantry Inventory Ledger Table */}
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
+                          <th className="py-3.5 px-4">Ingredient / Supply</th>
+                          <th className="py-3.5 px-4">Category</th>
+                          <th className="py-3.5 px-4">Stock Level</th>
+                          <th className="py-3.5 px-4">Unit Cost (UGX)</th>
+                          <th className="py-3.5 px-4">Total Stock Value</th>
+                          <th className="py-3.5 px-4">Status</th>
+                          <th className="py-3.5 px-4 text-right">Quick Adjust</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {pantryItems
+                          .filter((item) => {
+                            if (storeIngredientFilter !== 'ALL' && item.category !== storeIngredientFilter) return false;
+                            if (foodSearch.trim() && !item.name.toLowerCase().includes(foodSearch.toLowerCase())) return false;
+                            return true;
+                          })
+                          .map((item) => {
+                            const qty = Number(item.quantity);
+                            const isLow = qty <= Number(item.reorder_level);
+                            const totalVal = qty * Number(item.unit_cost_ugx);
 
-                  {filteredDishes.map((dish) => (
+                            return (
+                              <tr key={item.id} className="hover:bg-slate-50/80">
+                                <td className="py-3.5 px-4 font-extrabold text-slate-900">{item.name}</td>
+                                <td className="py-3.5 px-4 text-slate-600">{item.category}</td>
+                                <td className="py-3.5 px-4 font-extrabold text-slate-900">
+                                  {qty} {item.unit}
+                                </td>
+                                <td className="py-3.5 px-4 text-slate-700">
+                                  {Number(item.unit_cost_ugx).toLocaleString()} UGX / {item.unit}
+                                </td>
+                                <td className="py-3.5 px-4 font-extrabold text-slate-900">
+                                  {totalVal.toLocaleString()} UGX
+                                </td>
+                                <td className="py-3.5 px-4">
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
+                                      isLow ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
+                                    }`}
+                                  >
+                                    {isLow ? '● Low Stock' : '● In Stock'}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAdjustPantryStock(item, -1)}
+                                    className="px-2.5 py-1 rounded-lg border border-slate-300 font-bold hover:bg-slate-100"
+                                    title="Use 1 unit"
+                                  >
+                                    -1
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAdjustPantryStock(item, 1)}
+                                    className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-amber-600"
+                                    title="Restock 1 unit"
+                                  >
+                                    +1
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeletePantryItem(item)}
+                                    className="px-2 py-1 rounded-lg text-red-600 hover:bg-red-50 font-bold"
+                                  >
+                                    &times;
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* TAB 2: MENU ENTRIES (Add New Dish + Manage Live Dishes) */
+              <div className="space-y-6">
+                <form onSubmit={handleAddDish} className="bg-white p-6 rounded-2xl shadow-2xs border border-slate-200 space-y-4">
+                  <h2 className="text-lg font-bold">Publish New Menu Entry</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Dish Name *</label>
+                      <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" required />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Selling Price (UGX) *</label>
+                      <input type="number" min={1000} step={500} value={priceUgx} onChange={(e) => setPriceUgx(Number(e.target.value))} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" required />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Section Category</label>
+                      <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white">
+                        <option value="Recipes">Recipes</option>
+                        <option value="Cooking">Cooking</option>
+                        <option value="Culture">Culture</option>
+                        <option value="Videos">Videos</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Upload Dish Photo</label>
+                      <input type="file" accept="image/*" onChange={handlePhotoUpload} disabled={uploadingPhoto} className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-100 file:text-amber-900" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Meal Type</label>
+                      <select value={mealType} onChange={(e) => setMealType(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white">
+                        <option value="Breakfast">Breakfast</option>
+                        <option value="Lunch">Lunch</option>
+                        <option value="Dinner">Dinner</option>
+                        <option value="Appetizers">Appetizers</option>
+                        <option value="Desserts">Desserts</option>
+                        <option value="Snacks">Snacks</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Cuisine</label>
+                      <select value={cuisine} onChange={(e) => setCuisine(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white">
+                        <option value="Mediterranean">Mediterranean</option>
+                        <option value="Intercontinental">Intercontinental</option>
+                        <option value="Asian">Asian</option>
+                        <option value="African">African</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Main Ingredient</label>
+                      <select value={mainIngredient} onChange={(e) => setMainIngredient(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white">
+                        <option value="Chicken">Chicken</option>
+                        <option value="Beef">Beef</option>
+                        <option value="Fish">Fish</option>
+                        <option value="Pork">Pork</option>
+                        <option value="Lamb">Lamb</option>
+                        <option value="Eggs">Eggs</option>
+                        <option value="Cheese">Cheese</option>
+                        <option value="Vegetables">Vegetables</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Prep Time</label>
+                      <input type="text" value={prepTime} onChange={(e) => setPrepTime(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Serving Size</label>
+                      <input type="text" value={servings} onChange={(e) => setServings(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Cooking Reel URL (Optional)</label>
+                    <input type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Ingredients &amp; Recipe Steps *</label>
+                    <textarea rows={3} value={excerpt} onChange={(e) => setExcerpt(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" required />
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />
+                      Publish immediately to live website
+                    </label>
+                    <button type="submit" disabled={saving || uploadingPhoto} className="bg-slate-900 hover:bg-amber-600 text-white font-bold px-6 py-2.5 rounded-xl text-sm">
+                      {saving ? 'Saving...' : 'Save Menu Entry'}
+                    </button>
+                  </div>
+                  {message && <p className="text-sm font-semibold text-emerald-700">{message}</p>}
+                </form>
+
+                {/* Active Menu Entries List */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {dishes.map((dish) => (
                     <div key={dish.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs flex flex-col justify-between">
                       <div>
                         <div className="relative h-36 bg-slate-100">
@@ -909,7 +1243,7 @@ export default function ChefAdminPage() {
                         </div>
                         <div className="p-3.5">
                           <p className="font-bold text-sm text-slate-900 line-clamp-1">{dish.title}</p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">{dish.main_ingredient || 'Chicken'} &bull; {dish.meal_type || 'Lunch'}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">{dish.category} &bull; {dish.main_ingredient || 'Chicken'} &bull; {dish.meal_type || 'Lunch'}</p>
                         </div>
                       </div>
 
@@ -948,104 +1282,6 @@ export default function ChefAdminPage() {
                   ))}
                 </div>
               </div>
-            ) : (
-              <form onSubmit={handleAddDish} className="bg-white p-6 rounded-2xl shadow-2xs border border-slate-200 space-y-4">
-                <h2 className="text-lg font-bold">New Menu Entry</h2>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Dish Name *</label>
-                    <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" required />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Price (UGX) *</label>
-                    <input type="number" min={1000} step={500} value={priceUgx} onChange={(e) => setPriceUgx(Number(e.target.value))} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" required />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Section Category</label>
-                    <select value={category} onChange={(e) => setCategory(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white">
-                      <option value="Recipes">Recipes</option>
-                      <option value="Cooking">Cooking</option>
-                      <option value="Culture">Culture</option>
-                      <option value="Videos">Videos</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Upload Dish Photo</label>
-                    <input type="file" accept="image/*" onChange={handlePhotoUpload} disabled={uploadingPhoto} className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-100 file:text-amber-900" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Meal Type</label>
-                    <select value={mealType} onChange={(e) => setMealType(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white">
-                      <option value="Breakfast">Breakfast</option>
-                      <option value="Lunch">Lunch</option>
-                      <option value="Dinner">Dinner</option>
-                      <option value="Appetizers">Appetizers</option>
-                      <option value="Desserts">Desserts</option>
-                      <option value="Snacks">Snacks</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Cuisine</label>
-                    <select value={cuisine} onChange={(e) => setCuisine(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white">
-                      <option value="Mediterranean">Mediterranean</option>
-                      <option value="Intercontinental">Intercontinental</option>
-                      <option value="Asian">Asian</option>
-                      <option value="African">African</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Main Ingredient</label>
-                    <select value={mainIngredient} onChange={(e) => setMainIngredient(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm bg-white">
-                      <option value="Chicken">Chicken</option>
-                      <option value="Beef">Beef</option>
-                      <option value="Fish">Fish</option>
-                      <option value="Pork">Pork</option>
-                      <option value="Lamb">Lamb</option>
-                      <option value="Eggs">Eggs</option>
-                      <option value="Cheese">Cheese</option>
-                      <option value="Vegetables">Vegetables</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Prep Time</label>
-                    <input type="text" value={prepTime} onChange={(e) => setPrepTime(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Serving Size</label>
-                    <input type="text" value={servings} onChange={(e) => setServings(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Cooking Reel URL (Optional)</label>
-                  <input type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Ingredients &amp; Recipe Steps *</label>
-                  <textarea rows={3} value={excerpt} onChange={(e) => setExcerpt(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2 text-sm" required />
-                </div>
-
-                <div className="flex items-center justify-between pt-2">
-                  <label className="flex items-center gap-2 text-sm font-medium">
-                    <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} />
-                    Publish immediately to live website
-                  </label>
-                  <button type="submit" disabled={saving || uploadingPhoto} className="bg-slate-900 hover:bg-amber-600 text-white font-bold px-6 py-2.5 rounded-xl text-sm">
-                    {saving ? 'Saving...' : 'Save Menu Entry'}
-                  </button>
-                </div>
-                {message && <p className="text-sm font-semibold text-emerald-700">{message}</p>}
-              </form>
             )}
           </div>
         )}
