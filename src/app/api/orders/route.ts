@@ -211,7 +211,8 @@ export async function DELETE(req: Request) {
 
     await sql`
       UPDATE orders
-      SET status = 'cancelled_by_client'
+      SET status = 'cancelled_by_client',
+          payment_status = 'Not Paid'
       WHERE (UPPER(order_ref) = ${cleanRef} OR UPPER(invoice_no) = ${cleanRef})
         AND status IN ('waiting', 'awaiting_quote', 'quoted', 'pending')
     `;
