@@ -12,13 +12,25 @@ export interface Dish {
   meal_type?: string | null;
   cuisine?: string | null;
   main_ingredient?: string | null;
+  prep_time?: string | null;
+  servings?: string | null;
   cover_image_url: string | null;
   video_url?: string | null;
   price_ugx: number;
 }
 
+export interface ReviewItem {
+  id: number;
+  receipt_no: string;
+  customer_name: string;
+  rating: number;
+  comment: string;
+  created_at: string;
+}
+
 interface MenuOrderHubProps {
   dishes: Dish[];
+  initialReviews?: ReviewItem[];
   paypalHandle: string;
   chefWhatsapp: string;
 }
@@ -45,6 +57,7 @@ const INGREDIENT_OPTIONS = ['Chicken', 'Beef', 'Fish', 'Pork', 'Lamb', 'Eggs', '
 
 export default function MenuOrderHub({
   dishes,
+  initialReviews = [],
   paypalHandle,
   chefWhatsapp,
 }: MenuOrderHubProps) {
@@ -85,11 +98,19 @@ export default function MenuOrderHub({
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const [lookupRef, setLookupRef] = useState('');
   const [trackedOrder, setTrackedOrder] = useState<TrackedOrder | null>(null);
   const [trackerMsg, setTrackerMsg] = useState('');
   const [payingQuote, setPayingQuote] = useState(false);
   const [cancellingQuote, setCancellingQuote] = useState(false);
+
+  // Verified Diner Reviews
+  const [reviews, setReviews] = useState<ReviewItem[]>(initialReviews);
+  const [revReceipt, setRevReceipt] = useState('');
+  const [revName, setRevName] = useState('');
+  const [revRating, setRevRating] = useState(5);
+  const [revComment, setRevComment] = useState('');
+  const [revFeedback, setRevFeedback] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
 
   const waBase = 'https://wa.' + 'me/';
   const ppBase = 'https://www.paypal.' + 'com/paypalme/';
@@ -109,10 +130,21 @@ export default function MenuOrderHub({
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      // Load saved customer details for 2-tap repeat ordering
+      try {
+        const saved = localStorage.getItem('chef_hub_customer');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.name) setCustomerName(parsed.name);
+          if (parsed.phone) setCustomerPhone(parsed.phone);
+          if (parsed.email) setCustomerEmail(parsed.email);
+          if (parsed.location) setDeliveryLocation(parsed.location);
+        }
+      } catch {}
+
       const params = new URLSearchParams(window.location.search);
       const orderParam = params.get('order');
       if (orderParam) {
-        setLookupRef(orderParam);
         setActiveTab('Direct Kitchen Order');
         fetchOrderStatus(orderParam);
       }
@@ -161,6 +193,39 @@ export default function MenuOrderHub({
       setTrackerMsg(data.error || 'Could not cancel order.');
     }
   }
+
+  async function handleReviewSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmittingReview(true);
+    setRevFeedback('');
+
+    const res = await fetch('/api/reviews', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        receipt_no: revReceipt,
+        customer_name: revName,
+        rating: revRating,
+        comment: revComment,
+      }),
+    });
+    const data = await res.json();
+    setSubmittingReview(false);
+
+    if (res.ok) {
+      setRevFeedback('Thank you! Your verified diner review is now live.');
+      setRevReceipt('');
+      setRevComment('');
+      const listRes = await fetch('/api/reviews');
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        setReviews(listData.reviews || []);
+      }
+    } else {
+      setRevFeedback(data.error || 'Could not verify receipt.');
+    }
+  }
+
   const navTabs = ['Recipes', 'Cooking', 'Culture', 'Videos', 'Direct Kitchen Order'];
 
   const filteredDishes = dishes.filter((d) => {
@@ -180,23 +245,17 @@ export default function MenuOrderHub({
 
       if (recipeFilterGroup === 'MEAL' && selectedSubFilter) {
         const target = selectedSubFilter.toLowerCase();
-        const tagMatch = (d.meal_type || '').toLowerCase() === target;
-        const textMatch = `${d.title} ${d.excerpt || ''}`.toLowerCase().includes(target);
-        return tagMatch || textMatch;
+        return (d.meal_type || '').toLowerCase() === target || `${d.title} ${d.excerpt || ''}`.toLowerCase().includes(target);
       }
 
       if (recipeFilterGroup === 'CUISINE' && selectedSubFilter) {
         const target = selectedSubFilter.toLowerCase();
-        const tagMatch = (d.cuisine || '').toLowerCase() === target;
-        const textMatch = `${d.title} ${d.excerpt || ''}`.toLowerCase().includes(target);
-        return tagMatch || textMatch;
+        return (d.cuisine || '').toLowerCase() === target || `${d.title} ${d.excerpt || ''}`.toLowerCase().includes(target);
       }
 
       if (recipeFilterGroup === 'INGREDIENT' && selectedSubFilter) {
         const target = selectedSubFilter.toLowerCase();
-        const tagMatch = (d.main_ingredient || '').toLowerCase() === target;
-        const textMatch = `${d.title} ${d.excerpt || ''}`.toLowerCase().includes(target);
-        return tagMatch || textMatch;
+        return (d.main_ingredient || '').toLowerCase() === target || `${d.title} ${d.excerpt || ''}`.toLowerCase().includes(target);
       }
     }
 
@@ -273,6 +332,21 @@ export default function MenuOrderHub({
       notes = cateringMenuNotes.trim();
     }
 
+    // Save customer contact info locally for fast repeat ordering
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(
+          'chef_hub_customer',
+          JSON.stringify({
+            name: customerName,
+            phone: customerPhone,
+            email: customerEmail,
+            location: deliveryLocation,
+          })
+        );
+      } catch {}
+    }
+
     setSubmitting(true);
     const res = await fetch('/api/orders', {
       method: 'POST',
@@ -302,8 +376,6 @@ export default function MenuOrderHub({
       return;
     }
 
-    const displayRef = data.invoiceNo || data.orderRef;
-
     setOrderResult({
       orderRef: data.orderRef,
       invoiceNo: data.invoiceNo,
@@ -313,8 +385,6 @@ export default function MenuOrderHub({
       method: paymentMethod,
       isQuote: totalUgx === 0,
     });
-    setLookupRef(displayRef);
-    fetchOrderStatus(displayRef);
 
     if (activeTray === 'MENU') setCart({});
   }
@@ -347,7 +417,6 @@ export default function MenuOrderHub({
       : recipeFilterGroup === 'INGREDIENT'
       ? INGREDIENT_OPTIONS
       : [];
-
   return (
     <div className="space-y-8 pb-24">
       <nav className="bg-black text-white rounded-xl px-4 py-3.5 shadow-sm overflow-x-auto">
@@ -380,34 +449,11 @@ export default function MenuOrderHub({
           })}
         </div>
       </nav>
+
       {activeTab === 'Direct Kitchen Order' ? (
         <section id="order-tray" className="space-y-6">
-          <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                  Order &amp; Quotation Tracker
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="CHF-INV-2027-001"
-                  value={lookupRef}
-                  onChange={(e) => setLookupRef(e.target.value)}
-                  className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white uppercase w-44"
-                />
-                <button
-                  type="button"
-                  onClick={() => fetchOrderStatus(lookupRef)}
-                  className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2 rounded-xl"
-                >
-                  Check Order
-                </button>
-              </div>
-            </div>
-
-            {trackedOrder && (
+          {/* Only displays when a client opens a direct quotation payment link (?order=CHF-INV-...) */}
+          {trackedOrder && (
             <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-sm space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -520,9 +566,7 @@ export default function MenuOrderHub({
             </div>
           )}
 
-            {trackerMsg && <p className="text-xs text-amber-300">{trackerMsg}</p>}
-          </div>
-
+          {/* Three Order Tray Selector Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <button
               type="button"
@@ -592,6 +636,7 @@ export default function MenuOrderHub({
             </button>
           </div>
 
+          {/* Active Tray Checkout Box */}
           <div className="bg-white border-2 border-amber-500 rounded-2xl p-6 shadow-md space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4">
               <div>
@@ -1079,6 +1124,12 @@ export default function MenuOrderHub({
                           </span>
                         </div>
 
+                        {/* Prep Time & Serving Size Pills */}
+                        <div className="flex items-center gap-3 mt-2 text-[11px] font-semibold text-slate-500">
+                          <span>&#9201; {dish.prep_time || '45 mins'}</span>
+                          <span>&#127869; {dish.servings || 'Serves 2'}</span>
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => setSelectedDishModal(dish)}
@@ -1154,6 +1205,95 @@ export default function MenuOrderHub({
         </>
       )}
 
+      {/* Verified Diner Reviews & Rating Submission */}
+      <section className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <div>
+            <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700">
+              Verified Diner Feedback
+            </span>
+            <h2 className="text-xl font-serif font-extrabold text-slate-900">
+              Client Reviews &amp; Event Testimonials
+            </h2>
+          </div>
+          <span className="text-xs font-semibold text-slate-500">
+            Verified by Receipt No (CHF-RCPT-2027-...)
+          </span>
+        </div>
+
+        {reviews.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {reviews.map((rev) => (
+              <div key={rev.id} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-amber-500 text-sm tracking-tight">
+                    {'★'.repeat(rev.rating)}{'☆'.repeat(5 - rev.rating)}
+                  </span>
+                  <span className="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
+                    &#10003; Verified Diner ({rev.receipt_no})
+                  </span>
+                </div>
+                <p className="text-sm text-slate-700 italic">&ldquo;{rev.comment}&rdquo;</p>
+                <p className="text-xs font-bold text-slate-900">&mdash; {rev.customer_name}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <form onSubmit={handleReviewSubmit} className="bg-amber-50/60 border border-amber-200 rounded-2xl p-4 space-y-3">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+            Already Ordered? Leave a Verified Review
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              placeholder="Receipt No (e.g. CHF-RCPT-2027-001) *"
+              value={revReceipt}
+              onChange={(e) => setRevReceipt(e.target.value)}
+              className="border border-slate-300 bg-white rounded-xl px-3 py-2 text-xs uppercase"
+              required
+            />
+            <input
+              type="text"
+              placeholder="Your Name *"
+              value={revName}
+              onChange={(e) => setRevName(e.target.value)}
+              className="border border-slate-300 bg-white rounded-xl px-3 py-2 text-xs"
+              required
+            />
+            <select
+              value={revRating}
+              onChange={(e) => setRevRating(Number(e.target.value))}
+              className="border border-slate-300 bg-white rounded-xl px-3 py-2 text-xs font-bold"
+            >
+              <option value={5}>★★★★★ (5/5 Excellent)</option>
+              <option value={4}>★★★★☆ (4/5 Great)</option>
+              <option value={3}>★★★☆☆ (3/5 Good)</option>
+              <option value={2}>★★☆☆☆ (2/5 Fair)</option>
+              <option value={1}>★☆☆☆☆ (1/5 Poor)</option>
+            </select>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="text"
+              placeholder="Share your experience with the meal or catering service *"
+              value={revComment}
+              onChange={(e) => setRevComment(e.target.value)}
+              className="flex-1 border border-slate-300 bg-white rounded-xl px-3 py-2 text-xs"
+              required
+            />
+            <button
+              type="submit"
+              disabled={submittingReview}
+              className="bg-slate-900 hover:bg-amber-600 text-white font-bold text-xs px-5 py-2 rounded-xl transition shrink-0"
+            >
+              {submittingReview ? 'Verifying...' : 'Post Review'}
+            </button>
+          </div>
+          {revFeedback && <p className="text-xs font-semibold text-amber-900">{revFeedback}</p>}
+        </form>
+      </section>
+
       {/* Full Recipe Popup Modal */}
       {selectedDishModal && (
         <div
@@ -1202,6 +1342,9 @@ export default function MenuOrderHub({
                       {selectedDishModal.main_ingredient}
                     </span>
                   )}
+                  <span className="text-xs font-semibold text-slate-600">
+                    &#9201; {selectedDishModal.prep_time || '45 mins'} &bull; &#127869; {selectedDishModal.servings || 'Serves 2'}
+                  </span>
                 </div>
 
                 {!selectedDishModal.cover_image_url && (
