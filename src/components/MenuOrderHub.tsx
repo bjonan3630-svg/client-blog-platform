@@ -74,7 +74,7 @@ export default function MenuOrderHub({
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [deliveryLocation, setDeliveryLocation] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'MOMO_CARD' | 'PAYPAL' | 'CASH_ON_DELIVERY'>('MOMO_CARD');
+  const [paymentMethod, setPaymentMethod] = useState<'MOMO' | 'CARD' | 'CASH_ON_DELIVERY'>('MOMO');
 
   const [menuNotes, setMenuNotes] = useState('');
   const [customDishTitle, setCustomDishTitle] = useState('');
@@ -546,17 +546,16 @@ export default function MenuOrderHub({
                       >
                         {payingQuote
                           ? 'Opening Payment...'
-                          : `Pay ${Number(trackedOrder.total_ugx).toLocaleString()} UGX (MTN MoMo / Airtel / Card)`}
+                          : `Pay ${Number(trackedOrder.total_ugx).toLocaleString()} UGX (MTN MoMo / Airtel)`}
                       </button>
-                      <a
-                        href={`${ppBase}${paypalHandle}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="bg-[#0070ba] hover:bg-[#005ea6] text-white text-xs font-bold px-4 py-2.5 rounded-lg"
+                      <button
+                        type="button"
+                        onClick={handlePayQuotedOrder}
+                        disabled={payingQuote}
+                        className="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold px-4 py-2.5 rounded-lg"
                       >
-                        Pay via PayPal
-                      </a>
-                    </>
+                        International Card (Visa / Mastercard)
+                      </button>
                   )}
 
                 {canClientCancel && (
@@ -871,35 +870,31 @@ export default function MenuOrderHub({
                 />
               </div>
 
-              <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Preferred Payment Method
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod('MOMO_CARD')}
+                    onClick={() => setPaymentMethod('MOMO')}
                     className={`p-3 rounded-xl border text-left text-xs font-semibold transition ${
-                      paymentMethod === 'MOMO_CARD'
+                      paymentMethod === 'MOMO'
                         ? 'border-amber-600 bg-amber-50 text-amber-950'
                         : 'border-slate-200 text-slate-700'
                     }`}
                   >
-                    MTN MoMo / Airtel / Card
-                    <span className="block font-normal text-slate-500 mt-0.5">Instant mobile prompt</span>
+                    MTN MoMo / Airtel Money
+                    <span className="block font-normal text-slate-500 mt-0.5">Instant mobile money prompt</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setPaymentMethod('PAYPAL')}
+                    onClick={() => setPaymentMethod('CARD')}
                     className={`p-3 rounded-xl border text-left text-xs font-semibold transition ${
-                      paymentMethod === 'PAYPAL'
-                        ? 'border-[#0070ba] bg-blue-50 text-blue-950'
+                      paymentMethod === 'CARD'
+                        ? 'border-blue-600 bg-blue-50 text-blue-950'
                         : 'border-slate-200 text-slate-700'
                     }`}
                   >
-                    PayPal
-                    <span className="block font-normal text-slate-500 mt-0.5">International &amp; diaspora orders</span>
+                    International Card (Visa / Mastercard)
+                    <span className="block font-normal text-slate-500 mt-0.5">Diaspora &amp; global card payments</span>
                   </button>
 
                   <button
@@ -915,7 +910,6 @@ export default function MenuOrderHub({
                     <span className="block font-normal text-slate-500 mt-0.5">Cash or MoMo upon arrival</span>
                   </button>
                 </div>
-              </div>
 
               {errorMsg && (
                 <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 p-3 rounded-xl">
